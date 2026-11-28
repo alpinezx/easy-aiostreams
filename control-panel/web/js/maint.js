@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, toast, fmtBytes, timePicker, greyed } from "./util.js";
+import { $, h, clear, api, ago, Ago, toast, fmtBytes, timePicker, greyed } from "./util.js";
 import { runAction, rebootServer } from "./actions.js";
 import { openUpdates, openOutput, openReleases } from "./releases.js";
 import { setMaint } from "./scripts.js";
@@ -93,7 +93,7 @@ function updates(m) {
   const lastDone = !PHONE_Q.matches && hasLast ? u.installed : null;
   // The lines under Waiting ("2 for security, 3 phasing in") and Checked ("The package lists") are hidden by CSS:
   // the list under the figures shows the same
-  const checked = stat("Checked", u.checked_at ? ago(u.checked_at) : "Unknown", "The package lists");
+  const checked = stat("Checked", u.checked_at ? Ago(u.checked_at) : "Unknown", "The package lists");
   checked.classList.add("upd-checked");
   const waiting = stat("Waiting", u.count ? `${u.count} update${u.count === 1 ? "" : "s"}` : "Up to date",
       (u.count ? (u.security ? `${u.security} for security` : "None for security") + (u.phased ? `, ${u.phased} phasing in` : "")
@@ -239,7 +239,7 @@ function restart(r) {
     : !r.timer ? stat("Next reboot", "Not running", "Press Set to start it again", "warn")
     : stat("Next reboot", when, r.mode === "always" ? "Every time" : r.needed ? "An update needs one" : "Only if needed");
   const l = r.last;
-  const last = stat("Last", l ? ago(l.at) : "Not yet",
+  const last = stat("Last", l ? Ago(l.at) : "Not yet",
     !l ? "" : l.status === "restarted" ? "Restarted" : /^Not needed/.test(l.text) ? "Skipped: not needed" : "Skipped", "", l ? l.text : null);
   const phone = PHONE.matches;
   const cards = [next, last];

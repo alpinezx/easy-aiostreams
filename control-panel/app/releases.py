@@ -40,7 +40,12 @@ SOURCES = {"stable": (URL, STABLE), "nightly": (URL, NIGHTLY), "aiometadata": (M
            # Year.month.patch, as cloudflared names its releases
            "cloudflared": (CLOUDFLARED_URL, re.compile(r"^\d{4}\.\d{1,2}\.\d+$"))}
 
+# _lock guards the cache and its file for a moment; each list has its own lock for the slow GitHub
+# fetch, so the cards don't queue behind each other (or a fresh one behind a stale one) on a first load.
+# Added 28 November 2026 (panel 1.71.6): if it causes trouble, going back to one lock around all of
+# get() is the rollback.
 _lock = threading.Lock()
+_fetch_locks = {ch: threading.Lock() for ch in SOURCES}
 _cache: dict = {}
 # Where the last good checks are kept (main.py sets it, demo mode doesn't), so a panel
 # restart or update reuses them instead of asking GitHub again: each restart cost about
@@ -115,26 +120,32 @@ def _fetch(channel: str) -> list[dict]:
 def get(channel: str = "stable") -> dict:
     if channel not in SOURCES:
         raise ValueError(channel)
-    with _lock:
-        if not _loaded:
-            _load()
-        c = _cache.setdefault(channel, {"at": 0.0, "releases": None, "error": None})
-        now = time.time()
-        age = now - c["at"]
-        never = c["releases"] is None and c["error"] is None
-        due = age > (RETRY if c["error"] else FRESH)
-        if never or due:
+    with _fetch_locks[channel]:
+        with _lock:
+            if not _loaded:
+                _load()
+            c = _cache.setdefault(channel, {"at": 0.0, "releases": None, "error": None})
+            now = time.time()
+            age = now - c["at"]
+            never = c["releases"] is None and c["error"] is None
+            due = never or age > (RETRY if c["error"] else FRESH)
+        if due:
+            # outside _lock: other lists answer (or fetch) meanwhile; this list's callers wait here
             try:
-                c["releases"] = _fetch(channel)
-                c["error"] = None
-                c["at"] = now
-                _save()
+                got, err = _fetch(channel), None
             except CheckFailed as e:
-                c["error"] = str(e)
+                got, err = None, str(e)
             except Exception:
-                c["error"] = "Couldn't reach GitHub."
-            c["at"] = now
-        return {"channel": channel, "checked_at": c["at"], "releases": c["releases"] or [], "error": c["error"], "keep": KEEP}
+                got, err = None, "Couldn't reach GitHub."
+            with _lock:
+                if err is None:
+                    c["releases"] = got
+                c["error"] = err
+                c["at"] = now
+                if err is None:
+                    _save()
+        with _lock:
+            return {"channel": channel, "checked_at": c["at"], "releases": c["releases"] or [], "error": c["error"], "keep": KEEP}
 
 
 def demo(channel: str = "stable") -> dict:

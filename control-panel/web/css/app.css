@@ -499,7 +499,8 @@ h1.headline {
   margin: 0; font-size: 1.875rem; line-height: 1.5;   /* same size and line height as a page title (.view-head h2); phones: 1.5rem for both */
   font-weight: 700; letter-spacing: -.02em;
 }
-.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--dim); }
+/* The certificate pill: centred between Fold all cards and the card below, which doesn't move */
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--dim); margin: 6px 0 -6px; }
 .hero-meta .domain { color: var(--text); font-weight: 500; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
@@ -875,6 +876,8 @@ h2.sec { margin: 0 0 12px; font-size: 1.1rem; font-weight: 650; letter-spacing: 
 /* Today, failed earlier but passing now: green, with the earlier failures as an amber band at the foot */
 .wd-day[data-s="recovered"] { background: linear-gradient(to top, var(--warn) 0 34%, color-mix(in srgb, var(--ok) 75%, transparent) 34%); }
 .wd-today { font-size: .88rem; }
+/* phones: "All passing now." on a line of its own (todayLine puts a line break before it; a computer reads a space) */
+@media (max-width: 720px) { .wd-today { white-space: pre-line; } }
 /* This server and Phone alerts on the Overview: labelled values like the version card */
 /* substantial buttons (reboot, restart, start/stop) at the card's bottom right */
 .card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 16px; }
@@ -1057,14 +1060,12 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
   .item.bk.folded .bk-size, .item.bk.folded .bk-made { display: none; }
   .item.bk.folded .bk-made-cap { display: inline; }
   /* the tags at the right end of the size line, not under the name */
-  /* row-gap: room between the name and the Made line, so its Scheduled and padlock pills don't touch the name */
+  /* row-gap: room between the name and the Made line, so its Scheduled pill doesn't touch the name */
   .item.bk .bk-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; align-items: center; }
   .item.bk .bk-head .what { grid-column: 1 / -1; }
   .item.bk .bk-head .what .lock-tag { display: none; }
   .item.bk .bk-tags:not(:empty) { display: flex; gap: 6px; }
   .item.bk .bk-tags .lock-tag { margin: 0; }
-  .item.bk .bk-tags .lock-ic { display: inline-flex; align-items: center; padding: 3px 8px; }
-  .lock-ic svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 }
 .lock-tag.sched-tag { color: var(--dim); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
 .wd-opts h3 { margin-bottom: 0; }
@@ -1631,7 +1632,7 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
 .pw-eye[aria-pressed="true"] .slash { display: none; }
 
 /* ---------- narrow screens ---------- */
-/* The widths below allow for the rail (76px) and a scrollbar, so "Up for 20h 58m" always fits on one line.
+/* The widths below allow for the rail (76px) and a scrollbar, so "Up 20h 58m" always fits on one line.
    Up to 1140px the server card goes under the services; up to 1010px each service row folds in two. */
 @media (max-width: 1140px) {
   .cols { grid-template-columns: minmax(0, 1fr); }
@@ -1766,17 +1767,10 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
   .cmd { display: none; }
   /* the badge drops under the name in one piece rather than squeezing beside it */
   .cmd-label { flex-wrap: wrap; row-gap: 6px; color: var(--text); font-size: .95rem; font-weight: 500; }
-  /* Scripts: the state words always on the line under the name (the break's own row gap taken
-     back); the Differs from GitHub badge keeps its place beside the name */
+  /* Scripts: the state words (and Differs from GitHub) always on the line under the name (the break's own row
+     gap taken back) */
   .cmd-label .lbl-brk { display: block; flex-basis: 100%; height: 0; margin-top: -6px; order: 1; }
   .cmd-label .sdot-word { order: 2; }
-  /* Differs from GitHub: centred over Update (the right of the two button columns, 12px apart), at the
-     right of the name's line; a name too long to leave room puts it on the next line, still over Update */
-  /* Starts 16px narrower than Update and grows back to its width where there's room, so a name as long as
-     MediaFlow keeps the badge on its line (centred at most 8px left of Update's middle) */
-  .scripts-panel .cmd-label .diff-slot { display: flex; justify-content: center; flex: 1 0 calc((100% - 12px) / 2 - 16px);
-    max-width: calc((100% - 12px) / 2); margin-left: auto; }
-  .scripts-panel .cmd-label .diff-slot .chip { white-space: nowrap; }
   .cmd-btns .btn { flex: 1; padding: 8px 12px; }
   .cmd-btns .btn:not(.primary) { border-color: var(--line); background: var(--raised); color: var(--text); }
   /* Scripts: three columns on every row, Run wider, whatever the phone's text size; a fourth
@@ -1833,7 +1827,7 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
    left wide gaps when all seven shared one) */
 @media (min-width: 1141px) {
   #view-overview .panel.host .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  /* The fourth column (Up for, HTTPS certificates) is as wide as its own text and right-aligned, so it
+  /* The fourth column (Uptime, HTTPS certificates) is as wide as its own text and right-aligned, so it
      ends at the card's right edge under Reboot server; the first three share the rest evenly */
   #view-overview .panel.host > .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
   #view-overview .panel.host > .stat-grid > .stat:nth-child(4n) { text-align: right; }
@@ -1996,6 +1990,8 @@ html:has(> body > .drawer:not([hidden]), > body > #dialog:not([hidden])) { overf
   color: color-mix(in srgb, var(--dim) 50%, var(--text)); }
 #view-backups #backups-head #backup-now:active { color: var(--text); }
 .bk-card.has-items #backups:has(.item) { gap: 0; border-radius: 0; }
+/* no backups yet: the empty line sits in the card under the title row, divided like a backup row */
+.bk-card.has-items #backups:not(:has(.item)) { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; }
 .bk-card.has-items #backups .item.bk { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; }
 #set-asides { margin-top: 18px; background: var(--raised); border: 1px solid var(--card-edge); border-radius: var(--radius); overflow: hidden; }
 #set-asides .sub-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 16px; font-size: .98rem; }
@@ -2291,7 +2287,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 /* The VPN card: the tunnel's uptime wraps as one piece */
 .vs-exit .nowrap { white-space: nowrap; }
 @media (max-width: 720px) {
-  /* On a phone the tunnel's uptime is a line of its own: "Up for 2h 14m" */
+  /* On a phone the tunnel's uptime is a line of its own: "Up 2h 14m" */
   .vs-exit .vs-up-sep { display: none; }
   .vs-exit .vs-up { display: block; }
   .vs-exit .vs-up::first-letter { text-transform: uppercase; }
@@ -2325,6 +2321,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .btn.btn-i { gap: 5px; }
 .btn.btn-i > svg.bi { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn.btn-i > svg.bi.round { width: 12px; height: 12px; }
+/* A locked backup: no Locked tag, only the Unlock button's padlock in the accent colour (phone and desktop) */
+.item.bk.locked .btn[aria-pressed="true"] > svg.bi { stroke: var(--accent); }
 /* Show output's and List updates' icons the size of What's waiting's (the same list icon just above them) */
 #view-maint .btn.maint-list > svg.bi { width: 16px; height: 16px; }
 .btn.rs-wide.btn-i { display: flex; justify-content: center; align-items: center; }
@@ -2351,8 +2349,13 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
    the label), at the right beside CPU and Mem, so no row needs a line of its own for them */
 @media (max-width: 720px) {
   #rows .row:not(.row-head) { row-gap: 0; }
-  #rows .row:not(.row-head) > :first-child { grid-row: span 2; }
-  #rows .row .acts { grid-column: 2; align-self: end; gap: 4px; margin: 0 -8px -8px 0; }
+  #rows .row:not(.row-head) > :first-child { grid-row: 1; }
+  /* the uptime (or state) a line of its own under CPU and Mem, in their size and colour; the buttons beside it */
+  #rows .row:not(.row-head) > :nth-child(2) { grid-column: 1; grid-row: 2; align-self: start; }
+  #rows .row:not(.row-head) .state-word { display: block; font-size: .84rem; font-variant-numeric: tabular-nums; }
+  #rows .row:not(.row-head) .state-word[data-s="running"], #rows .row:not(.row-head) .state-word[data-s="off"] { color: var(--faint); }
+  /* bottom margin -4px, not the padding's -8px: the icons' ink ends on the Up line's baseline (measured) */
+  #rows .row .acts { grid-column: 2; grid-row: 1 / span 2; align-self: end; gap: 4px; margin: 0 -8px -4px 0; }
   #rows .row .acts .btn.btn-i { width: auto; height: auto; min-height: 0; padding: 8px; gap: 0; font-size: 0;
     background: none; border: 0; box-shadow: none; color: var(--dim); }
   #rows .row .acts .btn.btn-i:hover:not(:disabled, [aria-disabled="true"]) { background: none; color: var(--text); }
@@ -2604,6 +2607,10 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   /* An add-on not downloaded is only Copy, so its empty Update and Remove places go and Copy ends at the
      card's right edge, its word on the text line the buttons above end on */
   .addons-card li.absent .btn-spacer { display: none; }
+  /* the smaller state words on the name's baseline, not centred on its line (that put them 1.3px high);
+     the dot stays centred. Only rows with words: alone, a name would rise to the line's top */
+  .scripts-panel .cmd-label:has(> .sdot-word) { align-items: baseline; }
+  .scripts-panel .cmd-label:has(> .sdot-word) > .sdot-tag { align-self: center; }
   .addons-card li.absent .cmd-btns .btn[data-act="Copy"] { margin-right: -10px; }
   @media (hover: hover) {
     #view-scripts .cmd-btns .btn[data-act="Copy"]:hover:not(:disabled, [aria-disabled="true"]) { background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -2748,7 +2755,11 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .scripts-panel .cmds li .cmd-btns .btn[data-act="Copy"] { grid-column: 2 !important; grid-row: 1; justify-self: end !important; align-self: start; width: auto !important; margin: -6px 3px 0 0; z-index: 1; }
   .scripts-panel .cmds li .cmd-btns .btn[data-act="Update"] { grid-column: 1 !important; grid-row: 2; }
   .scripts-panel .cmds li .cmd-btns .btn[data-act="Remove"] { grid-column: 2 !important; grid-row: 2; }  .cmd-label .cmd-chips { order: 2; display: flex; align-items: center; gap: 6px; }
-  .scripts-panel .cmd-label .diff-slot { order: 3; }
+  /* an add-on not downloaded has no Update or Remove, so no empty button line under its state words */
+  .scripts-panel .cmds li.absent .btn-spacer { display: none; }
+  /* its words take the buttons' place instead: as tall as Update (33px), as far under the name, so the row is as
+     tall as one with buttons; the words at the slot's foot (centred, they read high over the empty space below) */
+  .scripts-panel .cmds li.absent .sdot-word { display: inline-flex; align-items: flex-end; min-height: 33px; margin-top: 3px; }
 }
 /* Maintenance on phones: List updates plain on the card's left line, like Scripts' Copy; Install updates
    (and Free up space, Set time zone) stay buttons */

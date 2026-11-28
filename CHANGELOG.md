@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 28 November 2026
+
+- Tidy-ups on a phone and a computer: Backups always shows its card, with Back up now on the title row and "No backups on this server yet." when empty; a locked backup has no Locked pill, only a purple padlock on Unlock. Services reads "Up 5h" (on a phone as a third line, with Stop and Restart level with it), This server's lines start with a capital, and times that stand alone read "Just now". Scripts' add-on rows are the same height with or without buttons, and "Differs from GitHub" is plain amber words. Phone alerts puts "All passing now." on its own line on a phone, and the HTTPS certificate warning sits centred under Fold all cards. The panel checks for its own updates every hour (add-ons stay every 3 hours), and the cards' release checks run side by side. (Panel 1.71.6, [#235](https://github.com/alpinezx/easy-aiostreams/pull/235))
+
 ## 27 November 2026
 
 - Overview: Recent log alerts' bin and Logs icons end level with Settings' on a phone and a computer. (Panel 1.71.5, [#235](https://github.com/alpinezx/easy-aiostreams/pull/235))

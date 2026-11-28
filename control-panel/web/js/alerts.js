@@ -174,7 +174,8 @@ export function todayLine(tally, nowOk = false) {
   if (!t || t.day !== key) return "No checks yet today.";
   const n = t.passed + t.failed;
   const checks = `${n} check${n === 1 ? "" : "s"}`;
-  if (t.failed && nowOk) return `Today: ${checks}, ${t.failed} failed earlier. All passing now.`;
+  // The line break only shows on a phone (pre-line there), so "All passing now." gets a line of its own
+  if (t.failed && nowOk) return `Today: ${checks}, ${t.failed} failed earlier.\nAll passing now.`;
   return t.failed ? `Today: ${checks}, ${t.failed} failed.` : n === 1 ? "Today: 1 check, passed." : `Today: ${checks}, all passed.`;
 }
 

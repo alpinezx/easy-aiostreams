@@ -1,4 +1,4 @@
-import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, extIcon, greyed } from "./util.js";
+import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, greyed } from "./util.js";
 import { runAction, openJob, rebootServer, restartService, restartPanel, ask } from "./actions.js";
 import { openReleases, remember, behind } from "./releases.js";
 import { days, todayLine, parseCheck } from "./alerts.js";
@@ -760,8 +760,8 @@ function rows(st, goLogs) {
     if (!row) continue;
     const sx = stateOf(s);
     const up = uptime(s);
-    // "Up for 27m" rather than "Running for 27m": short enough to stay on one line.
-    const word = sx === "running" && up ? `Up for ${up}` : (STATE_WORD[sx] || sx) + (up ? ` for ${up}` : "");
+    // "Up 27m" rather than "Running for 27m", and "Unhealthy 5m": short enough to stay on one line.
+    const word = sx === "running" && up ? `Up ${up}` : (STATE_WORD[sx] || sx) + (up ? ` ${up}` : "");
     setText(row, "[data-w]", word + (s.restarts ? `, restarted ${s.restarts}×` : ""));
     setText(row, "[data-img]", s.image || "");
     // Docker's figure from the last look (about every 3s), not an average, so a burst settles
@@ -867,7 +867,7 @@ function certTiles(grid, st) {
     h("div", { class: "ver-label cert-fold" }, needsLook ? "HTTPS certificates" : foldTitle("certs", "HTTPS certificates")),
     w.ok ? h("div", { class: "stat-value " + certTone(w), text: `${w.days_left} day${w.days_left === 1 ? "" : "s"} left` })
       : h("div", { class: "stat-value warn", text: "Couldn't check" }),
-    h("div", { class: "ver-sub", text: `${w.ok ? "soonest" : "one"} of ${certs.length} sites` })));
+    h("div", { class: "ver-sub", text: `${w.ok ? "Soonest" : "One"} of ${certs.length} sites` })));
   if (isFolded("certs") && !needsLook) return null;
   // Five sites (every add-on and the panel) get five columns on a wide screen, so none wraps alone onto a second line
   return h("div", { class: "cert-sec stat-grid" + (certs.length === 5 ? " cert-five" : "") }, ...certs.map((c) => {
@@ -898,17 +898,17 @@ function side(st) {
   // CPU busy as a percentage, as AIOStreams' dashboard shows it, with Linux's load average under it
   const cpus = `${hs.cpus} CPU${hs.cpus > 1 ? "s" : ""}`;
   if (hs.cpu_pct != null) {
-    grid.append(stat("CPU", `${Math.round(hs.cpu_pct)}%`, hs.load ? `Load ${hs.load[0].toFixed(2)} on ${cpus}` : `on ${cpus}`, tone(hs.cpu_pct, 75, 90)));
+    grid.append(stat("CPU", `${Math.round(hs.cpu_pct)}%`, hs.load ? `Load ${hs.load[0].toFixed(2)} on ${cpus}` : `On ${cpus}`, tone(hs.cpu_pct, 75, 90)));
   } else if (hs.load) {
     const pct = (hs.load[0] / (hs.cpus || 1)) * 100;
-    grid.append(stat("Load", hs.load[0].toFixed(2), `on ${cpus}`, tone(pct, 75, 90)));
+    grid.append(stat("Load", hs.load[0].toFixed(2), `On ${cpus}`, tone(pct, 75, 90)));
   }
   for (const [label, used, total, warn] of [["Memory", hs.mem_used, hs.mem_total, 80], ["Disk", hs.disk_used, hs.disk_total, 80]]) {
     if (!total) continue;
     const pct = (used / total) * 100;
     grid.append(stat(label, `${fmtBytes(used)} / ${fmtBytes(total)}`, `${Math.round(pct)}% used, ${fmtBytes(total - used)} free`, tone(pct, warn, 90)));
   }
-  if (hs.uptime != null) grid.append(stat("Up for", fmtDur(hs.uptime), `since ${dayMonth(Date.now() - hs.uptime * 1000)}`));
+  if (hs.uptime != null) grid.append(stat("Uptime", fmtDur(hs.uptime), `Since ${dayMonth(Date.now() - hs.uptime * 1000)}`));
   // Maintenance's scheduled server reboot, only while it's switched on; its label opens Maintenance
   const rb = st.reboot;
   if (rb && rb.mode !== "off") {
@@ -925,7 +925,7 @@ function side(st) {
   const bk = st.backup;
   if (bk && bk.every !== "off") {
     const bad = bk.last && (bk.last.status === "failed" || bk.last.status === "skipped");
-    grid.append(stat("Last backup", bk.newest ? ago(bk.newest) : "None yet",
+    grid.append(stat("Last backup", bk.newest ? Ago(bk.newest) : "None yet",
       bad ? `The last scheduled one ${bk.last.status === "skipped" ? "was skipped" : "failed"}` : scheduleText(bk), bad ? "warn" : ""));
   }
   // The server's own network card, everything in and out (the VPN's tunnel travels through it
@@ -975,7 +975,7 @@ function side(st) {
   if (wdFolded) { el.append(wd); return; }
   wd.append(h("div", { class: "stat-grid" },
     stat("Watchdog", w.running ? "Running" : "Stopped", w.running ? "Checks every 2 min" : "No checks running", w.running ? "ok" : "warn"),
-    stat("Last check", chk.at ? ago(chk.at) : chk.starting ? "Running now" : "None yet", chk.at ? new Date(chk.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""),
+    stat("Last check", chk.at ? Ago(chk.at) : chk.starting ? "Running now" : "None yet", chk.at ? new Date(chk.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""),
     stat("Result", !w.running ? "Stopped" : settling ? "Looks fine now" : failed ? "Failed" : nowOk ? "All passed" : "—",
       settling ? "The last check failed. The next one should confirm it's passing."
         : failed ? chk.result.replace(/^FAIL:\s*/, "").slice(0, 70) : "", failed ? "warn" : nowOk ? "ok" : "")));
@@ -1101,7 +1101,7 @@ function warnCard(el) {
       h("i", { class: "warn-dot", "aria-label": r.cls === "error" ? "Error" : "Warning" }),
       h("span", { class: "warn-svc", text: r.name }),
       h("span", { class: "warn-msg", text: r.text }),
-      h("span", { class: "warn-ago dim", text: (r.n > 1 ? `${r.n}× · ` : "") + ago(Math.min(r.at, now)) })))));
+      h("span", { class: "warn-ago dim", text: (r.n > 1 ? `${r.n}× · ` : "") + (r.n > 1 ? ago : Ago)(Math.min(r.at, now)) })))));
   if (rows.length > WARN_SHOWN) {
     const extra = Math.min(rows.length, WARN_MAX) - WARN_SHOWN;
     foot(h("button", { class: "linkish warn-more", type: "button", "aria-expanded": String(warnMore),
@@ -1174,7 +1174,7 @@ function vpnCard(el, st, avail) {
     // card, as on AIOStreams' card, naming the version in use only when a newer one is out.
     const whatsNew = () => openReleases(list, running);
     // the version white, as on the other cards; the line under it green or amber
-    ver = stat("gluetun", running, "");
+    ver = stat("Gluetun", running, "");
     ver.classList.add("vs-ver");
     const s = ver.lastChild;
     // append() writes a null out as "null", so only what's there
@@ -1184,7 +1184,7 @@ function vpnCard(el, st, avail) {
       : h("span", { class: latest[1] }, latest[1] === "ok" ? `${running} up to date` : latest[0]);
     const checked = list ? `checked ${ago(rel.checked_at)}` : "";
     status = h("div", { class: "vs-status" },
-      h("div", { class: "ver-label", text: "gluetun" }),
+      h("div", { class: "ver-label", text: "Gluetun" }),
       h("div", { class: "ver-value" }, said),
       h("div", { class: "ver-sub", text: top ? `On ${running} · ${checked}` : checked.replace(/^c/, "C") }));
   }
@@ -1194,9 +1194,9 @@ function vpnCard(el, st, avail) {
   if (up) {
     exit = cls(stat("Exit location", where || "Unknown", [where !== country ? country : "", v.exit_ip].filter(Boolean).join(", ")), "vs-exit");
     // How long the tunnel has been up (gluetun reconnecting by itself starts it again). On a phone
-    // it's a line of its own, "Up for ...", with no comma before it
+    // it's a line of its own, "Up 2h 14m", with no comma before it
     if (v.tunnel_since) exit.lastChild.append(exit.lastChild.textContent ? h("span", { class: "vs-up-sep", text: ", " }) : "",
-      h("span", { class: "nowrap vs-up", text: `up for ${fmtDur(Date.now() / 1000 - v.tunnel_since)}` }));
+      h("span", { class: "nowrap vs-up", text: `up ${fmtDur(Date.now() / 1000 - v.tunnel_since)}` }));
   }
   card.append(why || "", h("div", { class: "stat-grid" },
     exit ? exit

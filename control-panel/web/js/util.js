@@ -79,6 +79,9 @@ export function timePicker(value, label = "Time") {
   return el;
 }
 
+// ago() starting a line or standing alone as a value: "Just now"
+export const Ago = (ts) => { const s = ago(ts); return s[0].toUpperCase() + s.slice(1); };
+
 export function ago(ts) {
   const s = Date.now() / 1000 - ts;
   // No-break spaces: "5 hours ago" moves to the next line as one piece

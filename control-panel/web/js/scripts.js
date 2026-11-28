@@ -329,9 +329,9 @@ function row(x, cmd, updateCmd) {
     : idle ? h("span", { class: "sdot-word", "data-s": "warn", text: "Downloaded, not set up",
       title: `${x.file} is on this server, but ${x.label} isn't set up. Copy gives the command to set it up over SSH, or Remove deletes the script.` }) : null];
   if (x.present && differs(x)) {
-    // In a slot of its own: on a phone, as wide as Update below it, so the badge sits centred over Update
-    tags.push(h("span", { class: "diff-slot" }, h("span", { class: "chip warn small-chip", text: "Differs from GitHub",
-      title: `This copy doesn't match the one on GitHub (${(cmp && cmp.branch) || "main"} branch). Update fetches GitHub's.` })));
+    // Plain amber words like "Downloaded, not set up" (no pill): beside the name on a computer, under it on a phone
+    tags.push(h("span", { class: "sdot-word", "data-s": "warn", text: "Differs from GitHub",
+      title: `This copy doesn't match the one on GitHub (${(cmp && cmp.branch) || "main"} branch). Update fetches GitHub's.` }));
   }
   // An add-on's script that's still here once the add-on is uninstalled can go
   const removable = idle;
@@ -427,7 +427,7 @@ function render() {
     // A computer shows it all, with a plain title.
     const nDiff = addons.filter((x) => x.present && differs(x)).length;
     const nUp = addons.filter((x) => x.present && x.in_use !== false).length;
-    // Short, so it fits beside the title on a phone (each row's own pill says "Differs from GitHub")
+    // Short, so it fits beside the title on a phone (each row says "Differs from GitHub")
     const word = nDiff ? [`${nDiff} differ${nDiff === 1 ? "s" : ""}`, "warn"] : nUp ? [`${nUp} active`, "ok"] : ["None active", "dim"];
     const card = h("section", { class: "panel scripts-panel addons-card" + (addonsOpen ? "" : " folded") });
     const chev = h("span", { class: "path-chev", "aria-hidden": "true" });
