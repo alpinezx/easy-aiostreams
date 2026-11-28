@@ -2488,6 +2488,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
      Firefox by eye): the bin draws low and the Logs lines are short, so the bin goes 2px up, Logs 1px down */
   #view-overview .warnc .card-acts > .warn-clear svg { transform: translateY(-2px); }
   #view-overview .warnc .card-acts > .warn-logs svg { transform: translateY(1px); }
+  /* Reboot server: the power icon's circle carries its weight and sat 1.3px below the capitals' middle */
+  #view-overview .fold-act[aria-label="Reboot server"] .fa-icon svg { transform: translateY(-1px); }
   #view-overview .ver-btns, #view-overview #rows .row .acts { gap: 8px; }
   /* Every action's word ends on the card's right-hand line (the plain buttons' padding pulled out),
      and Turn VPN off starts on its left-hand line */
