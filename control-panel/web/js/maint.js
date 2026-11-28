@@ -437,25 +437,14 @@ function proxies(m) {
     head = h("div", { class: "card-head sched-head" }, h("h3", {}, tog), h("span", { class: "rs-word sched-fold-word " + word[1], text: word[0] }));
   }
   cardEl.append(head);
-  // A computer, Caddy alone: the Checked line and All releases under the title, and the version, what's newer
-  // and Update at the foot
-  const solo = !phone && !tunnel;
-  if (solo) cardEl.classList.add("prox-solo");
   const checked = p.error ? `Couldn't check for new releases: ${p.error}`
     : `Checked ${ago(p.checked_at)}. If an update fails, the earlier version comes back.`;
-  let soloFoot = null;
-  // A computer with cloudflared too: laid out like Caddy alone, with a row each at the foot (name, version,
-  // what's newer, its All releases, its Update)
+  // Caddy alone or with cloudflared, the same layout: the Checked line under the title, Automatic updates, then
+  // on a computer a row each at the foot (name, version, what's newer, its All releases, its Update), on a
+  // phone a block each
   const duoRows = [], phoneRows = [];
-  // A phone: the Checked line under the title, as on a computer
-  if (phone) {
-    cardEl.classList.add(tunnel ? "prox-pduo" : "prox-psolo");
-    if (tunnel) cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked })));
-  }
-  if (!phone && tunnel) {
-    cardEl.classList.add("prox-duo");
-    cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked })));
-  }
+  cardEl.classList.add(phone ? "prox-pduo" : "prox-duo");
+  cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked })));
   const busy = !!(status && status.busy) || !!(last && last.last && last.last.running);
   for (const i of p.items) {
     const fresh = i.newer;
@@ -476,31 +465,15 @@ function proxies(m) {
       h("div", { class: "rs-line" }, h("span", { class: "ver-label", text: i.name }), state),
       h("div", { class: "rs-ctl" }, h("span", { class: "prox-ver" }, h("span", { class: "mono", text: i.running || "Unknown" }),
         h("span", { class: "dim", text: " · " }), notes), btn));
-    if (solo) {
-      soloFoot = h("div", { class: "card-foot" }, h("div", { class: "maint-foot" },
-        h("span", { class: "prox-ver" }, h("span", { class: "mono", text: i.running || "Unknown" }), h("span", { class: "prox-dot", text: " · " }), state),
-        btn));
-      cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked }), notes));
-      continue;
-    }
-    if (!phone && tunnel) {
+    if (!phone) {
       duoRows.push(h("div", { class: "maint-foot prox-row" },
         h("span", { class: "prox-ver" }, h("span", { class: "prox-name", text: i.name }), h("span", { class: "mono", text: i.running || "Unknown" }),
           h("span", { class: "prox-dot", text: " · " }), state, h("span", { class: "prox-dot", text: " · " }), notes),
         btn));
       continue;
     }
-    if (phone && !tunnel) {
-      // A phone, Caddy alone: the desktop's order, stacked (version and what's newer, then a full-width Update)
-      soloFoot = h("div", { class: "card-foot prox-pfoot" },
-        h("div", { class: "prox-pver" }, h("span", { class: "mono", text: i.running || "Unknown" }), h("span", { class: "prox-dot", text: " · " }), state),
-        btn);
-      cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked }), notes));
-      continue;
-    }
     if (fresh) blk.classList.add("rs-keep");   // a folded phone card still shows what's waiting
-    if (phone) { phoneRows.push(blk); continue; }   // with Cloudflare: a block each, under Automatic updates
-    cardEl.append(blk);
+    phoneRows.push(blk);   // a phone: a block each, under Automatic updates
   }
   const auto = h("select", { class: "input", "aria-label": "Automatic updates", disabled: !p.can_auto,
     title: p.can_auto ? null : "This server's scripts are from before automatic updates. Update them on the Scripts tab." },
@@ -524,8 +497,7 @@ function proxies(m) {
   cardEl.append(h("div", { class: "rs-block prox-auto-block" + (autoWord[1] === "warn" ? " rs-keep" : "") },
     h("div", { class: "rs-line" }, h("span", { class: "ver-label", text: "Automatic updates" }), h("span", { class: "rs-word " + autoWord[1], text: autoWord[0] })),
     h("div", { class: "rs-ctl" }, auto, h("span", { class: "dim prox-auto", text: autoNote }))));
-  if (soloFoot) cardEl.append(soloFoot);
-  else if (duoRows.length) cardEl.append(h("div", { class: "card-foot" }, ...duoRows));
+  if (duoRows.length) cardEl.append(h("div", { class: "card-foot" }, ...duoRows));
   else if (phoneRows.length) cardEl.append(...phoneRows);
   return cardEl;
 }
