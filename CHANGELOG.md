@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 28 November 2026
 
+- **Docs:** Control panel screenshots in the README and the basic and advanced guides retaken for panel 1.71.11. ([#237](https://github.com/alpinezx/easy-aiostreams/pull/237))
 - **Fixed:** Maintenance's Caddy card on a server without Cloudflare Tunnel now matches the Caddy and Cloudflare card: a Caddy row with the version, what's newer and All releases beside its Update, on a computer and a phone. (Panel 1.71.11, [#236](https://github.com/alpinezx/easy-aiostreams/pull/236))
 - **Fixed:** Recent log alerts no longer shows Caddy's "aborting with incomplete response" lines from the minute after AIOStreams or the VPN restarts, when every open stream and dashboard page is cut at once; the restart already shows on Services. The same line at any other time still shows, as a viewer's stream broke. (Panel 1.71.10, [#235](https://github.com/alpinezx/easy-aiostreams/pull/235))
 - Update buttons with nothing to do (Caddy, Cloudflare, the add-on and VPN cards, Update VPN and the control panel's own Update) are greyed when that program is up to date, like Install updates; a tap still says so. AIOStreams' Update stays usable, as it also switches between stable and nightly. (Panel 1.71.9, [#235](https://github.com/alpinezx/easy-aiostreams/pull/235))
