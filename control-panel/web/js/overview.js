@@ -229,10 +229,11 @@ function phCorner(below, make) {
   below.classList.add("ver-upd");
   return b;
 }
-// Update on a card already running the newest release (as checked): say so, as the control panel's Update
-// does, rather than a backup and an update with nothing to fetch. Not checked, or couldn't check: as before.
-function updOrSay(upd, name, list, top, running) {
-  return () => (list && running && !top ? toast(`${name} is up to date (${running}). Nothing to do.`) : runAction(upd));
+// Update on a card already running the newest release (as checked): greyed, a tap says so, as every button with
+// nothing to do. Not checked, or couldn't check: usable, as an update is still a fair way out. (AIOStreams' Update
+// never greys: it also switches between stable and nightly.)
+function updOrSay(b, name, list, top, running) {
+  return list && running && !top && !b.disabled ? greyed(b, `${name} is up to date (${running}). Nothing to do.`) : b;
 }
 // The folded line: [text or element, tone, tooltip], empty ones left out
 // An update waiting has to stand out by shape, not only colour (amber and green can look alike):
@@ -406,8 +407,8 @@ function metaCard(st, avail) {
     : !list ? h("span", { class: "warn", title: metaRel.error || "", text: "Couldn't check" })
     : h("span", { class: top ? "quiet" : "ok" }, top ? stIcon("up") : null, top ? `${top.tag} available` : "Up to date");
   const upd = avail["aiometadata.update"];
-  const mkUpd = () => upd && upd.available ? hot(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
-    title: "Update AIOMetadata to its newest release, with a backup first", onclick: updOrSay(upd, "AIOMetadata", list, top, running) }), top) : null;
+  const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
+    title: "Update AIOMetadata to its newest release, with a backup first", onclick: () => runAction(upd) }), "AIOMetadata", list, top, running), top) : null;
   const updBtn = mkUpd();
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle("aiometadata", "AIOMetadata")),
@@ -471,8 +472,8 @@ function addonVerCard(st, avail, o) {
     : !list ? h("span", { class: "warn", title: rel.error || "", text: "Couldn't check" })
     : h("span", { class: top ? "quiet" : "ok" }, top ? stIcon("up") : null, top ? `${top.tag} available` : "Up to date");
   const upd = avail[`${o.id}.update`];
-  const mkUpd = () => upd && upd.available ? hot(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
-    title: `Update ${o.name} to its newest release, with a backup first`, onclick: updOrSay(upd, o.name, list, top, running) }), top) : null;
+  const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
+    title: `Update ${o.name} to its newest release, with a backup first`, onclick: () => runAction(upd) }), o.name, list, top, running), top) : null;
   const updBtn = mkUpd();
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle(o.id, o.name)), o.pages || null);
@@ -1133,8 +1134,8 @@ function vpnCard(el, st, avail) {
   const latest = !running ? null : !rel ? ["Checking…", ""] : !list ? ["Couldn't check", "warn"]
     : top ? [`${top.tag} available`, "warn"] : ["Up to date", "ok"];
   const upd = avail["vpn.update"];
-  const mkUpd = () => upd && upd.available ? hot(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
-    title: "Update gluetun to its newest v3 release, with a backup first", onclick: updOrSay(upd, "gluetun", list, top, running) }), top) : null;
+  const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
+    title: "Update gluetun to its newest v3 release, with a backup first", onclick: () => runAction(upd) }), "gluetun", list, top, running), top) : null;
   const updBtn = mkUpd();
   const folded = isFolded("vpn");
   // Phones always show Update in the corner, open or folded, filled when a newer gluetun is out, as the

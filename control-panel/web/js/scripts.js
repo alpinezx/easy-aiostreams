@@ -117,8 +117,9 @@ function panelRow(cmd) {
       // just says there's nothing to do), greyed while an update runs
       v.newer && !v.running ? h("button", { class: "btn small primary", type: "button", text: "Update",
           title: `Update the control panel to ${v.latest}`, onclick: () => updatePanel(v) })
-        : h("button", { class: "btn small", type: "button", text: "Update", disabled: !!v.running,
-          title: "Update the control panel when a newer version is out", onclick: () => panelUpToDate(v) }),
+        : ((b) => (v.latest && !v.running ? greyed(b, `Control panel v${v.current} is up to date. Nothing to do.`) : b))(
+          h("button", { class: "btn small", type: "button", text: "Update", disabled: !!v.running,
+          title: "Update the control panel when a newer version is out", onclick: () => panelUpToDate(v) })),
       removeOff("The control panel needs this script. To remove the panel, uninstall it over SSH.")));
 }
 

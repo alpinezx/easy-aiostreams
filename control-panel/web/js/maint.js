@@ -466,9 +466,10 @@ function proxies(m) {
     const btn0 = h("button", { class: "btn small" + (fresh ? " primary" : "") + (phone ? " rs-wide" : ""), type: "button", text: "Update",
       disabled: busy,
       title: fresh && !old ? `Update ${i.name} to ${i.latest}. The one it replaces comes back if the new one doesn't work.` : null,
-      // Like the Overview and VPN: up to date (and the check worked) just says so, as elsewhere in the panel
-      onclick: () => (!fresh && i.running && i.latest ? toast(`${i.name} is up to date (${i.running}). Nothing to do.`) : runAction(a)) });
-    const btn = old && !busy ? greyed(btn0, "This server's scripts are older than this button. Update them on the Scripts tab first.") : btn0;
+      onclick: () => runAction(a) });
+    // Up to date (and the check worked): greyed, a tap says so, as every button with nothing to do
+    const btn = busy ? btn0 : old ? greyed(btn0, "This server's scripts are older than this button. Update them on the Scripts tab first.")
+      : !fresh && i.running && i.latest ? greyed(btn0, `${i.name} is up to date (${i.running}). Nothing to do.`) : btn0;
     const notes = h("button", { class: "btn small quiet prox-notes", type: "button", text: "All releases",
       onclick: () => releaseNotes(i) });
     const blk = h("div", { class: "rs-block" },

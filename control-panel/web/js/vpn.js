@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, toast } from "./util.js";
+import { $, h, clear, api, ago, toast, greyed } from "./util.js";
 import { runAction, ask } from "./actions.js";
 import { behind } from "./releases.js";
 
@@ -13,6 +13,17 @@ async function updateOrSay(upd, v) {
     return;
   }
   runAction(upd);
+}
+// Up to date (and the check worked): greyed once the release list answers (the server keeps it 3 hours), a tap
+// says so, as every button with nothing to do. updateOrSay stays for a tap before the list answers.
+function greyIfCurrent(b, v) {
+  const running = v && v.version ? `v${v.version}` : null;
+  if (!running || b.disabled) return b;
+  api("/api/gluetun-releases").then((list) => {
+    if (list && list.releases && list.releases.length && !behind(list, running).newer[0])
+      greyed(b, `gluetun is up to date (${running}). Nothing to do.`);
+  }).catch(() => {});
+  return b;
 }
 
 // The VPN page. Whether the tunnel is up, where traffic leaves (asked from
@@ -429,8 +440,8 @@ function vpnCard(v) {
       conf ? h("button", { class: "btn small", type: "button", text: "Change config", disabled: !!(st && st.busy),
         // Not onclick: changeConfig, which would pass the click as turnOn and word it as Turn VPN on
         title: "Use a different WireGuard config, pasted or from a file", onclick: () => changeConfig() }) : null,
-      upd ? h("button", { class: "btn small", type: "button", text: "Update VPN", disabled: !!(st && st.busy),
-        title: "Pull the newest gluetun v3 release", onclick: () => updateOrSay(upd, v) }) : null));
+      upd ? greyIfCurrent(h("button", { class: "btn small", type: "button", text: "Update VPN", disabled: !!(st && st.busy),
+        title: "Pull the newest gluetun v3 release", onclick: () => updateOrSay(upd, v) }), v) : null));
   }
   return card;
 }
