@@ -2965,7 +2965,8 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
 .rs-desk.prox-card:not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .rs-block:not(.prox-auto-block) { padding-bottom: 0; }
 .rs-desk.prox-card:not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .rs-block:not(.prox-auto-block) .rs-ctl { margin-top: 0; }
 .rs-desk.prox-card:not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .rs-block:not(.prox-auto-block) .rs-ctl > .btn:not(.prox-notes) { position: relative; top: -6px; }
-.rs-desk.prox-card:not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .prox-auto-block { margin-top: 3px; }
+/* not with cloudflared too (prox-duo): its line continues System updates' line beside it, so no gap */
+.rs-desk.prox-card:not(.prox-duo):not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .prox-auto-block { margin-top: 3px; }
 /* ... and the state word (v2.11.9 available, Up to date) on the title's line, maint.js puts a copy there; 3px in
    from the button's right edge below, or its rounded corner makes the word look past it (optical alignment) */
 .rs-desk.prox-card:not(:has(> .rs-block:not(.prox-auto-block) ~ .rs-block:not(.prox-auto-block))) > .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 2px; }   /* 2px: where centring put the title, level with System updates' */
@@ -3010,6 +3011,9 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
   .maint-card > .cl-block:has(+ .card-foot) { margin-top: 8px; padding-bottom: 17px; border-bottom: 1px solid var(--line-soft); }
   .maint-card > .cl-block + .card-foot { margin-top: auto; padding-bottom: 0; }
   .maint-card > .cl-block + .card-foot > .maint-foot, .maint-card > .cl-block:has(+ .card-foot) .maint-foot { align-items: flex-end; }
+  /* Container logs with its limit set has no Set limits button: its words keep the button's height, so the line
+     under them stays level with the one under Scheduled server reboot's Clock */
+  .maint-card > .cl-block:has(+ .card-foot) .maint-foot { min-height: 28.3px; }
 }
 /* Phone alerts on a phone: the 14 days' Reset is the bin alone (icons only on phones, 26 November) */
 @media (max-width: 720px) {
