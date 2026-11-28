@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, fmtBytes, toast, timePicker } from "./util.js";
+import { $, h, clear, api, ago, Ago, fmtBytes, toast, timePicker, greyed } from "./util.js";
 import { openJob, runAction, ask } from "./actions.js";
 
 // A backup's file name with a break allowed after each hyphen. The browser won't break a hyphen that's followed
@@ -177,7 +177,7 @@ export async function showActivity(status) {
       dot, open,
       // desktop: time, then name, then group (display: contents + order); a phone: line two, time then group
       h("span", { class: "act-sub" },
-        h("span", { class: "lg-time", title: new Date(at * 1000).toLocaleString(), text: ago(at) }),
+        h("span", { class: "lg-time", title: new Date(at * 1000).toLocaleString(), text: Ago(at) }),
         h("span", { class: "act-grp dim", text: group })));
   };
   for (const { job: j, event: e, sev: s } of rows) {
@@ -276,7 +276,7 @@ export async function showBackups(status) {
     buildTries = 0;
   }
   if (!items.length) {
-    box.append(h("p", { class: "empty", text: "No backups on this server yet. Use Back up now to make one." }));
+    box.append(h("p", { class: "empty", text: "No backups on this server yet." }));
     box.lastChild.style.padding = "18px 16px";
     return;
   }
@@ -357,15 +357,16 @@ function backupRow(it, cmd, restore, status) {
   };
   showNote();
 
-  const del = h("button", { class: "btn small danger", type: "button", text: "Delete", disabled: it.locked,
-    title: it.locked ? "Locked. Unlock it to delete." : "", onclick: async () => {
+  // A locked backup's Delete is greyed, and a tap says why
+  const delOff = (b) => (it.locked ? greyed(b, "This backup is locked, so it can't be deleted. Unlock it first.") : b);
+  const del = delOff(h("button", { class: "btn small danger", type: "button", text: "Delete", onclick: async () => {
       const ok = await ask({ title: "Delete this backup?", confirmLabel: "Delete", danger: true,
         body: `${it.name} will be removed from ${it.dirs.join(" and ")}. This can't be undone.` });
       if (!ok) return;
       try { await api(`/api/backups/${encodeURIComponent(it.name)}`, { method: "DELETE" }); toast("Backup deleted."); }
       catch (e) { toast(e.message || "Couldn't delete it.", true); }
       refresh();
-    } });
+    } }));
 
   // On a phone each backup folds to its name, tags, size, age and note; the chevron (or the name)
   // opens it for where it's saved and its buttons. A computer always shows it all.
@@ -377,16 +378,9 @@ function backupRow(it, cmd, restore, status) {
       row.classList.toggle("folded", !open);
       tog.setAttribute("aria-expanded", String(open));
     } }, chev());
-  // On a phone's size line Locked is a padlock, so Scheduled and Locked fit side by side
-  const tags = (icon) => {
-    let lock = null;
-    if (it.locked && icon) {
-      lock = h("span", { class: "lock-tag lock-ic", role: "img", "aria-label": "Locked", title: "Locked" });
-      lock.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-    } else if (it.locked) lock = h("span", { class: "lock-tag", text: "Locked" });
-    return [it.name.includes("-scheduled-") ? h("span", { class: "lock-tag sched-tag", text: "Scheduled",
-      title: "Made by the schedule. The newest 7 are kept and older ones removed; lock one to keep it for good." }) : null, lock];
-  };
+  // Locked has no tag: the Unlock button's padlock turns the accent colour instead (app.css)
+  const tags = () => it.name.includes("-scheduled-") ? h("span", { class: "lock-tag sched-tag", text: "Scheduled",
+    title: "Made by the schedule. The newest 7 are kept and older ones removed; lock one to keep it for good." }) : null;
   row.append(
     h("span", { class: "bk-head", onclick: (e) => { if (!e.target.closest("button") && window.matchMedia("(max-width: 720px)").matches) tog.click(); } },
       h("div", { class: "what mono" }, tog, ...nameParts(it.name), tags()),
@@ -396,7 +390,7 @@ function backupRow(it, cmd, restore, status) {
         h("span", { class: "bk-made", text: "made" }), h("span", { class: "bk-made-cap", text: "Made" }), ` ${ago(it.mtime)}`,
         h("span", { class: "bk-where", text: `, saved in ${it.dirs.join(" and ")}` })),
       // A phone puts the tags at the end of the size line instead, so every backup is two lines folded
-      h("span", { class: "bk-tags" }, tags(true))),
+      h("span", { class: "bk-tags" }, tags())),
     h("div", { class: "btns" },
       h("button", { class: "btn small", type: "button", text: "Restore", disabled: !!status.busy,
         title: "Roll your AIOStreams setup back to this backup, after checking it's safe to do from here",
@@ -446,8 +440,8 @@ let backupsCount = 0;
 function backupsHead(n) {
   backupsCount = n;
   const head = $("#backups-head"), card = $("#backups-card");
-  head.hidden = !n;
-  card.classList.toggle("has-items", n > 0);
+  head.hidden = false;
+  card.classList.add("has-items");   // the card and its title row show with no backups too
   card.classList.toggle("folded", !backupsOpen);
   const now = $("#backup-now");   // picked up before clear(): on a phone it sits in this row
   clear(head);
@@ -458,13 +452,8 @@ function backupsHead(n) {
     tog.setAttribute("aria-expanded", String(backupsOpen));
   } }, "Backups", chev());
   // Back up now moves from the page heading onto the Backups title row (saves a phone the heading's extra
-  // line); with no backups yet (no title row) it stays in the heading. No count beside the title.
-  if (n > 0) {
-    head.append(tog, now);
-  } else {
-    head.append(tog);
-    $("#view-backups .view-head").append(now);
-  }
+  // line), with or without backups. No count beside the title.
+  head.append(tog, now);
   now.hidden = false;
 }
 PHONE.addEventListener("change", () => { backupsHead(backupsCount); asideHead(asideCount); });
@@ -574,7 +563,7 @@ async function showSetAsides() {
   wrap.hidden = !items.length;
   asideHead(items.length);
   for (const it of items) {
-    const size = it.size != null ? fmtBytes(it.size) : "size unknown";
+    const size = it.size != null ? fmtBytes(it.size) : "Size unknown";
     const when = it.when ? `set aside ${ago(it.when)}` : "";
     box.append(h("div", { class: "item bk" },
       h("span", {},

@@ -873,6 +873,30 @@ def test_log_warnings_skip_caddy_missing_the_panel_right_after_its_start():
     assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["kept", "backup", "later"]
 
 
+def test_log_warnings_skip_aiostreams_cuts_right_after_it_or_the_vpn_starts():
+    """AIOStreams or gluetun restarting drops every open connection to AIOStreams, and Caddy logs each
+    "reading: ... :3000 ... reset" a few seconds later: off the card for a minute after either one's
+    start. Later on, Caddy's own start, and other Caddy errors in that minute still show."""
+    from datetime import datetime, timezone
+    import app.main as m
+    t = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    cut = ('{"level":"warn","logger":"http.handlers.reverse_proxy","msg":"aborting with incomplete response",'
+           '"upstream":"gluetun:3000","request":{"uri":"/api/v1/proxy/e.x"},'
+           '"error":"reading: read tcp 172.19.0.3:34610->172.19.0.2:3000: read: connection reset by peer"}')
+    eof = cut.replace("read tcp 172.19.0.3:34610->172.19.0.2:3000: read: connection reset by peer", "unexpected EOF")
+    svc = [{"container": "caddy", "name": "Caddy", "lines": [
+        f"2026-11-28T16:39:45.1Z {cut} vpn",
+        f"2026-11-28T16:39:52.1Z {eof} vpn2",
+        '2026-11-28T16:39:50.1Z {"level":"error","msg":"dial tcp 172.19.0.2:3000: i/o timeout"} kept',
+        f"2026-11-28T17:00:05.1Z {cut} aios",
+        f"2026-11-28T18:00:05.1Z {cut} caddy",
+        f"2026-11-28T19:00:00.1Z {cut} later"]}]
+    resumes = {"gluetun": [t("2026-11-28T16:39:37")], "aiostreams": [t("2026-11-28T17:00:01")],
+               "caddy": [t("2026-11-28T18:00:01")]}
+    got = m.after_resumes(svc, resumes)
+    assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["kept", "caddy", "later"]
+
+
 def test_log_warnings_card_clear(client):
     """The card's bin: lines up to then leave the card for good, newer ones still show."""
     from datetime import datetime, timezone
@@ -1112,7 +1136,7 @@ def test_caddy_and_cloudflared_versions_and_their_newest_releases(tmp_path, monk
     lists = {"caddy": [{"tag": "v2.11.9", "published": iso(3), "url": "https://github.com/caddyserver/caddy/releases/tag/v2.11.9"},
                        {"tag": "v2.11.8", "published": iso(500), "url": "https://github.com/caddyserver/caddy/releases/tag/v2.11.8"}],
              "cloudflared": [{"tag": "2026.11.2", "published": iso(48), "url": None}]}
-    monkeypatch.setattr(releases, "get", lambda force, ch: {"checked_at": now - 60, "releases": lists[ch], "error": None})
+    monkeypatch.setattr(releases, "get", lambda channel: {"checked_at": now - 60, "releases": lists[channel], "error": None})
     (tmp_path / "setup-aiostreams.sh").write_text("    auto-updates|scheduled-auto-update)\n")
     (tmp_path / "setup-maintenance.sh").write_text("auto_apply() {\n")
     (tmp_path / "auto-update-last-run").write_text("1790000000|updated|Caddy v2.11.7 to v2.11.8.\n")
@@ -1361,7 +1385,10 @@ def test_noise_rules_table():
         ("away-after-boot", ("caddy", "cloudflared"), False, (n.BOOT,), "card"),
         ("event-loop-stall", ("*",), True, (n.BACKUP, n.OWN_START), "card"),
         ("caddy-missing-panel", C, True, (n.OWN_START,), "card"),
+        ("aiostreams-restarted", C, True, (n.AIOS_START,), "card"),
     ]
+    by = {r.name: r.pattern for r in n.RULES}
+    assert by["aiostreams-restarted"] == by["aiostreams-cut-by-restart"]
     assert all(r.why for r in n.RULES)
     assert len({r.name for r in n.RULES}) == len(n.RULES)
     assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.RESUME_GRACE, n.VPN_HEAL_WITHIN, n.VPN_HEAL_MAX) == (10, 60, 180, 60, 300, 2)

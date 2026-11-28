@@ -11,7 +11,8 @@ Two kinds of row:
 
 `when` says when a row applies: always, only within 10 s before a Caddy stop line, during or a
 minute after a panel action, the first minutes after boot, a minute after a backup resumed the
-containers, a minute after that container's own start, or when the VPN came back by itself.
+containers, a minute after that container's own start or AIOStreams' or gluetun's, or when the VPN
+came back by itself.
 
 Adding a rule: add a row. A browser row also needs its pattern added to that list in logs.js.
 The user's own choices (the card's Clear, its cog's hidden services) live in main.py.
@@ -28,6 +29,7 @@ ACTION = "panel action"
 BOOT = "boot"
 BACKUP = "backup"
 OWN_START = "own start"
+AIOS_START = "AIOStreams or VPN start"
 HEALED = "VPN back by itself"
 
 # How long each `when` lasts, in seconds
@@ -55,6 +57,10 @@ class Rule:
 
 
 CADDY, CF, VPN, AIOM = ("caddy",), ("cloudflared",), ("gluetun",), ("aiometadata",)
+# Caddy's line when AIOStreams' side of a response broke (rows aiostreams-cut-by-restart and aiostreams-restarted)
+AIOS_CUT = r'aborting with incomplete response.*"error":"reading: [^"]*(:3000: read: connection reset by peer|unexpected EOF)"'
+# Containers whose start cuts AIOStreams' open connections: AIOStreams, and gluetun when it shares gluetun's network
+AIOS_STARTS = ("aiostreams", "gluetun")
 A = (ALWAYS,)
 
 RULES: tuple[Rule, ...] = (
@@ -81,11 +87,10 @@ RULES: tuple[Rule, ...] = (
          "The panel itself restarting."),
     Rule("panel-gone", CADDY, r'lookup aios-ui on [^ ]+: (server misbehaving|no such host)', A, "NOISE",
          "The panel container stopped or being rebuilt."),
-    Rule("aiostreams-cut-by-restart", CADDY,
-         r'aborting with incomplete response.*"error":"reading: [^"]*(:3000: read: connection reset by peer|unexpected EOF)"',
-         (BEFORE_CADDY_STOP,), "CUT_BY_AIOS",
+    Rule("aiostreams-cut-by-restart", CADDY, AIOS_CUT, (BEFORE_CADDY_STOP,), "CUT_BY_AIOS",
          "AIOStreams cutting a response is noise only next to a stack restart (Caddy's stop line within "
-         "RESTART_WINDOW after it); on its own it means a viewer's stream broke."),
+         "RESTART_WINDOW after it, or AIOStreams or the VPN starting: aiostreams-restarted); on its own it "
+         "means a viewer's stream broke."),
 
     # Tunnel, VPN and AIOMetadata lines shown grey, and kept off the card
     Rule("vpn-dns-retry", VPN, r'WARN \[dns\] (exchanging over|renewing|getting) tls connection ', A, "QUIET",
@@ -148,12 +153,16 @@ RULES: tuple[Rule, ...] = (
     Rule("caddy-missing-panel", CADDY, r'\blookup aios-ui\b', (OWN_START,), "card",
          "Caddy recreated by any script comes back without the panel's network, until the panel connects it again "
          "(Backend.keep_caddy_connected, a second or so later). panel-gone already hides the usual endings always."),
+    Rule("aiostreams-restarted", CADDY, AIOS_CUT, (AIOS_START,), "card",
+         "AIOStreams or gluetun restarting (by itself, a watcher, or by hand over SSH) drops every open connection "
+         "to AIOStreams, and Caddy logs each a few seconds later. The restart shows on Services already; a cut at "
+         "any other time is a viewer's stream breaking and stays."),
 )
 
 _CARD = [r for r in RULES if r.where == "card"]
 # Services whose every line is held back during actions and after boot (main._job_windows)
 QUIET_WINDOW_SERVICES = {s for r in _CARD if r.pattern is None for s in r.services}
-_AFTER_EVENT = [r for r in _CARD if r.regex and {BACKUP, OWN_START} & set(r.when)]
+_AFTER_EVENT = [r for r in _CARD if r.regex and {BACKUP, OWN_START, AIOS_START} & set(r.when)]
 _VPN_DROP = next(r.regex for r in _CARD if HEALED in r.when)
 _VPN_RESTART = re.compile(r"restarting VPN because it failed to pass the healthcheck")
 _VPN_STARTUP = re.compile(r"restarting VPN because it failed to pass the healthcheck: startup check: ")
@@ -203,7 +212,8 @@ def after_resumes(services: list[dict], resumes: dict[str, list[float]]) -> list
             return True
         for r in hits:
             times = [*(resumes.get("*", ()) if BACKUP in r.when else ()),
-                     *(resumes.get(cname, ()) if OWN_START in r.when else ())]
+                     *(resumes.get(cname, ()) if OWN_START in r.when else ()),
+                     *(t for k in AIOS_STARTS for t in resumes.get(k, ()) if AIOS_START in r.when)]
             if near(t, times):
                 return False
         return True

@@ -1,4 +1,4 @@
-import { $, h, clear, extIcon, ago } from "./util.js";
+import { $, h, clear, extIcon, ago, Ago } from "./util.js";
 import { renderMarkdown } from "./md.js";
 
 // A nightly's GitHub release appears before its Docker image is pushed; don't offer it until the image has had time.
@@ -219,7 +219,7 @@ export function openOutput(j) {
   clear(list);
   const state = j.running ? ["Running", ""] : j.code === 0 ? ["Finished", "ok"] : ["Failed", "bad"];
   $("#rel-title").textContent = j.what;
-  $("#rel-sub").textContent = `${j.running ? "Started " : ""}${ago(j.at)}.`;
+  $("#rel-sub").textContent = `${j.running ? `Started ${ago(j.at)}` : Ago(j.at)}.`;
   $("#rel-foot").hidden = true;
   list.append(h("p", { class: "out-state" }, h("span", { class: "chip small-chip " + state[1], text: state[0] })),
     h("pre", { class: "out-pre", text: j.tail.join("\n") }));

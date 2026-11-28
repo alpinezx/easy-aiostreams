@@ -15,7 +15,7 @@ import requests
 from . import config
 
 RAW = "https://raw.githubusercontent.com/alpinezx/easy-aiostreams/refs/heads/{branch}/control-panel/VERSION"
-FRESH = 3 * 3600
+FRESH = 3600   # a plain raw file, not GitHub's rate-limited API, so hourly costs nothing (add-on releases stay 3 hours)
 RETRY = 10 * 60
 FORCE_GAP = 60
 UNIT = "aios-ui-update"

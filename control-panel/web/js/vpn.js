@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, toast } from "./util.js";
+import { $, h, clear, api, ago, toast, greyed } from "./util.js";
 import { runAction, ask } from "./actions.js";
 import { behind } from "./releases.js";
 
@@ -13,6 +13,17 @@ async function updateOrSay(upd, v) {
     return;
   }
   runAction(upd);
+}
+// Up to date (and the check worked): greyed once the release list answers (the server keeps it 3 hours), a tap
+// says so, as every button with nothing to do. updateOrSay stays for a tap before the list answers.
+function greyIfCurrent(b, v) {
+  const running = v && v.version ? `v${v.version}` : null;
+  if (!running || b.disabled) return b;
+  api("/api/gluetun-releases").then((list) => {
+    if (list && list.releases && list.releases.length && !behind(list, running).newer[0])
+      greyed(b, `gluetun is up to date (${running}). Nothing to do.`);
+  }).catch(() => {});
+  return b;
 }
 
 // The VPN page. Whether the tunnel is up, where traffic leaves (asked from
@@ -48,16 +59,16 @@ function toggle() {
   b.onclick = noConfig ? () => changeConfig(true) : () => runAction(act);
 }
 
-// Turn VPN off and Check now sit in the card: on a computer at the right of its Connected line, on phones
-// just above its buttons; under an error, in the page (phones) or the heading (computer). Moved home before
-// the page is cleared, or they'd go with it.
+// Turn VPN off/on is the last of the card's boxed buttons (the most disruptive, bottom right). Under an error
+// it waits in the page (phones) or the heading (computer). Moved home before the page is cleared, or it'd go
+// with it.
 const PHONE = matchMedia("(max-width: 720px)");
-const acts = () => $("#vpn-check").parentElement;
-const homeActs = () => $("#view-vpn .vpn-headrow").append(acts());
+const acts = () => $("#vpn-acts");
+const homeActs = () => { const a = acts(); a.append($("#vpn-toggle")); $("#view-vpn .vpn-headrow").append(a); };
 function placeActs() {
   const card = $("#vpn-root .vpn-card");
-  if (!PHONE.matches) { if (card) card.querySelector(".vpn-head").append(acts()); else homeActs(); }
-  else if (card) card.insertBefore(acts(), card.querySelector(".vpn-card-acts"));
+  if (card) card.querySelector(".vpn-card-acts").append($("#vpn-toggle"));
+  else if (!PHONE.matches) homeActs();
   else $("#vpn-root").append(acts());
 }
 PHONE.addEventListener("change", placeActs);
@@ -249,7 +260,8 @@ async function showConfigs(box) {
     list.append(h("div", { class: "conf-item" },
       h("div", { class: "conf-what" },
         h("div", { class: "conf-name" }, h("span", { text: name }),
-          c.in_use ? h("span", { class: off ? "chip" : "chip ok", text: off ? "Used when the VPN is on" : "In use" }) : null),
+          // With the VPN off, no pill: the name says which config it is
+          c.in_use && !off ? h("span", { class: "chip ok", text: "In use" }) : null),
         h("div", { class: "conf-path mono", text: c.path })),
       h("div", { class: "conf-ep mono", text: c.endpoint || "" }),
       h("div", { class: "conf-acts" },
@@ -277,6 +289,17 @@ async function changeServer() {
   ok.disabled = true;
   try {
     const r = await api("/api/vpn/addresses");
+    // One address, already in use (Cloudflare WARP's name has just the one): say so in place of the
+    // intro (which talks of switching), with only Close
+    if (r.addresses.length && r.addresses.every((a) => a.in_use)) {
+      clear(list);
+      const intro = document.querySelector("#dialog p");   // ask()'s body, the first paragraph
+      if (intro) intro.textContent = `${last.endpoint_host} has only one address, and it's the one in use, so there's no other server to change to.`;
+      else list.append(h("p", { class: "vpn-note", text: `${last.endpoint_host} has only one address, and it's the one in use.` }));
+      ok.hidden = true;
+      const cancel = [...document.querySelectorAll("#dialog .btn")].find((b) => b !== ok && b.textContent === "Cancel");
+      if (cancel) cancel.textContent = "Close";
+    } else
     fillAddresses(list, r, (a) => { chosen = a.ip; ok.disabled = a.in_use; });
   } catch (e) {
     clear(list);
@@ -288,10 +311,9 @@ async function changeServer() {
 
 export async function show(fresh = false, status) {
   if (status) st = status;
-  const box = $("#vpn-root"), btn = $("#vpn-check");
+  const box = $("#vpn-root");
   if (checking) return;
   checking = true;
-  btn.disabled = true;
   if (!box.firstChild) box.append(h("p", { class: "empty", text: "Checking the VPN…" }));
   try {
     render(await api(`/api/vpn${fresh ? "?fresh=1" : ""}`));
@@ -351,14 +373,44 @@ function routesBox(v) {
   return h("div", {}, h("h3", { class: "conf-title", text: "Through the VPN" }), list);
 }
 
+// While the page is open and the VPN on, the card checks the tunnel again every minute. Only the card is
+// swapped, so the lists under it don't jump; a switch on or off since is a whole new page.
+const EVERY = 60000;
+setInterval(async () => {
+  if ($("#view-vpn").hidden || document.hidden || checking || !last || last.mode !== "on") return;
+  checking = true;
+  try {
+    const v = await api("/api/vpn?fresh=1");
+    const old = $("#vpn-root .vpn-card");
+    if (v.mode !== last.mode || !old) { render(v); return; }
+    last = v;
+    homeActs();   // Turn VPN off/on out of the old card first, or it'd go with it
+    old.replaceWith(vpnCard(v));
+    placeActs();
+    toggle();
+  } catch (_) {   // a missed minute: the next one tries again
+  } finally { checking = false; }
+}, EVERY);
+
 function render(v) {
-  const box = $("#vpn-root"), btn = $("#vpn-check");
+  const box = $("#vpn-root");
   last = v;
   toggle();
   homeActs();
   clear(box);
-  btn.disabled = v.mode !== "on";
-  const [lamp, word] = v.mode !== "on" ? ["", v.has_config === false ? "Off, no config saved" : "Off, using a direct connection"]
+  const confBox = h("div");
+  box.append(vpnCard(v));
+  placeActs();
+  const routes = routesBox(v);
+  if (routes) box.append(routes);
+  box.append(confBox);
+  showConfigs(confBox);
+}
+
+// The state line, where traffic leaves, the server address and the boxed buttons
+function vpnCard(v) {
+  // Short, so it fits one line on a phone: the note under it says it's a direct connection (and when no config is saved)
+  const [lamp, word] = v.mode !== "on" ? ["", "VPN off"]
     : v.connected ? ["ok", "Connected"] : ["down", "Disconnected"];
   const card = h("div", { class: "panel vpn-card" },
     h("div", { class: "vpn-head" },
@@ -381,20 +433,15 @@ function render(v) {
       : "AIOStreams is using a direct connection, so its traffic leaves from this server's own IP. Turn VPN on switches it back." }));
   }
   const use = actFor("vpn.use"), upd = actFor("vpn.update"), conf = actFor("vpn.config");
-  if (use || upd || conf) {
+  {   // always there: Turn VPN off/on joins it (placeActs)
     card.append(h("div", { class: "vpn-card-acts" },
       use ? h("button", { class: "btn small", type: "button", text: "Change server", disabled: !!(st && st.busy),
         title: "Pick another address for the same server name, timed from this server", onclick: changeServer }) : null,
       conf ? h("button", { class: "btn small", type: "button", text: "Change config", disabled: !!(st && st.busy),
-        title: "Use a different WireGuard config, pasted or from a file", onclick: changeConfig }) : null,
-      upd ? h("button", { class: "btn small", type: "button", text: "Update VPN", disabled: !!(st && st.busy),
-        title: "Pull the newest gluetun v3 release", onclick: () => updateOrSay(upd, v) }) : null));
+        // Not onclick: changeConfig, which would pass the click as turnOn and word it as Turn VPN on
+        title: "Use a different WireGuard config, pasted or from a file", onclick: () => changeConfig() }) : null,
+      upd ? greyIfCurrent(h("button", { class: "btn small", type: "button", text: "Update VPN", disabled: !!(st && st.busy),
+        title: "Pull the newest gluetun v3 release", onclick: () => updateOrSay(upd, v) }), v) : null));
   }
-  const confBox = h("div");
-  box.append(card);
-  placeActs();
-  const routes = routesBox(v);
-  if (routes) box.append(routes);
-  box.append(confBox);
-  showConfigs(confBox);
+  return card;
 }
