@@ -2705,10 +2705,12 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   :is(#view-logs, #view-activity) .view-head > .lg-acts .btn { align-items: baseline; }
   :is(#view-logs, #view-activity) .view-head > .lg-acts .btn > svg { align-self: center; }
   /* the bin alone (26 November): the word stays in the flow, unseen and without width, only to give the button
-     the title's baseline; the bin's ink ends 3px in from the cards' edge (button border and drawing's own air) */
+     the title's baseline; the bin's ink ends 3px in from the cards' edge (button border and drawing's own air).
+     overflow: clip, not hidden (hidden would move the baseline): without it the unseen word still spilled 34px
+     past the screen's edge, so the page could be pinched out wider than the phone */
   :is(#view-logs, #view-activity) .view-head > .lg-acts { margin-right: 0; }
   :is(#view-logs, #view-activity) .view-head > .lg-acts .btn { gap: 0; }
-  :is(#view-logs, #view-activity) .view-head > .lg-acts .lg-word { display: inline-block; width: 0; visibility: hidden; }
+  :is(#view-logs, #view-activity) .view-head > .lg-acts .lg-word { display: inline-block; width: 0; overflow: clip; visibility: hidden; }
   /* Logs: on the line under the title (streaming, reconnecting) rather than the title's */
   #view-logs .view-head { align-items: last baseline; }
   #view-logs .view-head > .lg-acts { align-self: last baseline; }
