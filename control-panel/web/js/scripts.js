@@ -113,9 +113,9 @@ function panelRow(cmd) {
       h("span", { class: "cmd-chips" }, v.current ? h("span", { class: "chip small-chip pr-ver", text: `v${v.current}` }) : null, state)),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
-      // Always there, like AIOStreams' row: filled when a newer panel is out, plain otherwise (it then
-      // just says there's nothing to do), greyed while an update runs
-      v.newer && !v.running ? h("button", { class: "btn small primary", type: "button", text: "Update",
+      // Always there, like AIOStreams' row: its words in the link colour when a newer panel is out, plain
+      // otherwise (it then just says there's nothing to do), greyed while an update runs
+      v.newer && !v.running ? h("button", { class: "btn small upd-new", type: "button", text: "Update",
           title: `Update the control panel to ${v.latest}`, onclick: () => updatePanel(v) })
         : ((b) => (v.latest && !v.running ? greyed(b, `Control panel v${v.current} is up to date. Nothing to do.`) : b))(
           h("button", { class: "btn small", type: "button", text: "Update", disabled: !!v.running,
@@ -344,8 +344,8 @@ function row(x, cmd, updateCmd) {
     h("span", { class: "cmd-label" }, dot, x.label, tags.some(Boolean) ? h("span", { class: "lbl-brk", "aria-hidden": "true" }) : null, ...tags),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
-      // Filled, like the Control panel row's, when this copy differs from GitHub's
-      updateCmd ? h("button", { class: `btn small ${x.present && differs(x) ? "primary" : "quiet"}`, type: "button", text: "Update",
+      // Its words in the link colour, like the Control panel row's, when this copy differs from GitHub's
+      updateCmd ? h("button", { class: `btn small quiet${x.present && differs(x) ? " upd-new" : ""}`, type: "button", text: "Update",
           title: `Replace it with GitHub's newest copy (${(cmp && cmp.branch) || "main"} branch)`, onclick: () => updateScript(x, updateCmd) })
         : spacer("Update"),
       ...(removable ? [h("button", { class: "btn small quiet danger", type: "button", text: "Remove",

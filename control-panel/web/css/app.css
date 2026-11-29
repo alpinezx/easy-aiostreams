@@ -2619,7 +2619,12 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
      the dot stays centred. Only rows with words: alone, a name would rise to the line's top */
   .scripts-panel .cmd-label:has(> .sdot-word) { align-items: baseline; }
   .scripts-panel .cmd-label:has(> .sdot-word) > .sdot-tag { align-self: center; }
-  .addons-card li.absent .cmd-btns .btn[data-act="Copy"] { margin-right: -10px; }
+  /* Remove, Update, Copy: plain Copy last, on every row its word ending on the card's text line like a
+     not-downloaded row's (only the order on screen; phones keep their own) */
+  .scripts-panel .cmd-btns > [data-act="Remove"], .scripts-panel .cmd-btns > [data-for="Remove"] { order: 0; }
+  .scripts-panel .cmd-btns > [data-act="Update"], .scripts-panel .cmd-btns > [data-for="Update"] { order: 1; }
+  .scripts-panel .cmd-btns > [data-act="Copy"] { order: 2; }
+  #view-scripts .cmd-btns .btn[data-act="Copy"] { margin-right: -10px; }
   @media (hover: hover) {
     #view-scripts .cmd-btns .btn[data-act="Copy"]:hover:not(:disabled, [aria-disabled="true"]) { background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   }
@@ -2754,7 +2759,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   #view-scripts #scripts-acts .btn:active, #view-scripts .cmd-btns .btn[data-act="Copy"]:active { color: var(--text); }
 }
 /* Scripts on phones, every row: Copy plain at the right of the name's line; Update stays in the right half
-   below (or Update and Remove as a pair, one under each half, on a script that's here but not set up).
+   below (or Remove and Update as a pair, one under each half, on a script that's here but not set up).
    The Control panel's version and state chips and Differs from GitHub drop to the line under the name. */
 .cmd-chips { display: contents; }
 .scripts-panel .cmd-btns .btn.rm-off { opacity: .45; }   /* Remove greyed out where nothing can be removed, so every row shows two buttons */
@@ -2763,8 +2768,9 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .scripts-panel .cmds li > .cmd-label { grid-column: 1 / -1; grid-row: 1; align-self: start; }
   .scripts-panel .cmds li > .cmd-btns { display: contents !important; }
   .scripts-panel .cmds li .cmd-btns .btn[data-act="Copy"] { grid-column: 2 !important; grid-row: 1; justify-self: end !important; align-self: start; width: auto !important; margin: -6px 3px 0 0; z-index: 1; }
-  .scripts-panel .cmds li .cmd-btns .btn[data-act="Update"] { grid-column: 1 !important; grid-row: 2; }
-  .scripts-panel .cmds li .cmd-btns .btn[data-act="Remove"] { grid-column: 2 !important; grid-row: 2; }  .cmd-label .cmd-chips { order: 2; display: flex; align-items: center; gap: 6px; }
+  /* Remove on the left, Update on the right, as on a computer */
+  .scripts-panel .cmds li .cmd-btns .btn[data-act="Remove"] { grid-column: 1 !important; grid-row: 2; }
+  .scripts-panel .cmds li .cmd-btns .btn[data-act="Update"] { grid-column: 2 !important; grid-row: 2; }  .cmd-label .cmd-chips { order: 2; display: flex; align-items: center; gap: 6px; }
   /* an add-on not downloaded has no Update or Remove, so no empty button line under its state words */
   .scripts-panel .cmds li.absent .btn-spacer { display: none; }
   /* its words take the buttons' place instead: as tall as Update (33px), as far under the name, so the row is as
@@ -3028,3 +3034,6 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
 @media (min-width: 721px) {
   #view-overview .ver-head > .bell-act + .btn.fold-act { margin-left: 10px; }
 }
+/* A newer release or a script that differs from GitHub's: Update keeps its usual button, only its words and
+   icon in the link colour (the Overview's Update does the same), so no filled box anywhere but a dialog's confirm */
+:is(#view-scripts, #view-maint) .btn.upd-new, :is(#view-scripts, #view-maint) .btn.upd-new:hover:not(:disabled, [aria-disabled="true"]) { color: var(--accent); font-weight: 600; }
