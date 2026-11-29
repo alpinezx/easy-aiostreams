@@ -110,7 +110,9 @@ async function tick(first) {
   clearTimeout(timer);
   try {
     // boot() passes the first reading, asked for alongside /api/me; event listeners pass an Event
-    status = await (first instanceof Promise ? first : api("/api/status"));
+    // A tab in the background still checks in, but says so: the server then stops asking
+    // Docker for every container's figures, which nobody can see from there
+    status = await (first instanceof Promise ? first : api(document.hidden ? "/api/status?bg=1" : "/api/status"));
     // Back after the panel restarted (a maintenance job restarts Docker): reload the page shown
     if (!$("#offline").hidden) { $("#offline").hidden = true; enter(); }
     document.title = `${status.headline} - Easy AIOStreams`;

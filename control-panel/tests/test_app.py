@@ -1256,6 +1256,54 @@ def test_maintenance_restart_needed_is_never_from_the_cache():
     assert ns._maint_cache[1]["updates"]["reboot"] is False      # the cached copy is left alone
 
 
+def test_the_updates_check_is_kept_until_apt_changes():
+    """apt's trial upgrade costs about a CPU second: it only runs again when apt's lists or
+    installed packages change, when a Maintenance job ends, or after 12 hours."""
+    import time
+    from types import SimpleNamespace
+    from app import stack
+    marks = {"m": "/var/lib/dpkg/status:1"}
+    runs = []
+    ns = SimpleNamespace(_upd_cache=("", 0.0, None), _APT_MARKS=stack.Backend._APT_MARKS,
+                         _on_host=lambda *a, **k: marks["m"], reboot_needed=lambda: True)
+    ns._maint_updates = lambda: runs.append(1) or {"available": True, "count": 2, "reboot": False}
+    get = lambda force=False: stack.Backend._maint_updates_cached(ns, force)
+    assert get()["count"] == 2 and len(runs) == 1
+    assert get()["reboot"] is True and len(runs) == 1          # kept; Restart needed still fresh
+    get(force=True)
+    assert len(runs) == 2                                       # a Maintenance job ending asks apt again
+    marks["m"] = "/var/lib/dpkg/status:2"
+    get()
+    assert len(runs) == 3                                       # a package went in or out
+    ns._upd_cache = (marks["m"], time.time() - 13 * 3600, ns._upd_cache[2])
+    get()
+    assert len(runs) == 4                                       # 12 hours on
+    marks["m"] = ""
+    get(); get()
+    assert len(runs) == 6                                       # can't tell: never reused
+    # Debian has no update-success-stamp: stat fails for that one, and the look must still
+    # succeed (_on_host returns nothing on a failure, which would never reuse the answer)
+    cmds = []
+    ns._on_host = lambda *a, **k: cmds.append(a) or "x"
+    get()
+    assert cmds[0][-1].rstrip().endswith("|| true")
+
+
+def test_a_background_tab_doesnt_keep_the_figures_sampled(client):
+    """Docker's per-container figures cost CPU: a tab in the background still gets its
+    status, but only a tab in front keeps them coming."""
+    from app import main
+    seen = []
+    real = main.backend.seen
+    main.backend.seen = lambda: seen.append(1)
+    login(client)
+    try:
+        assert client.get("/api/status?bg=1").status_code == 200 and seen == []
+        assert client.get("/api/status").status_code == 200 and seen == [1]
+    finally:
+        main.backend.seen = real
+
+
 def test_the_page_offers_restart_for_exactly_what_the_server_allows():
     import re
     from pathlib import Path

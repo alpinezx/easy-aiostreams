@@ -383,6 +383,9 @@ class DemoBackend:
         return {"host": "nl.wg.example-vpn.net", "error": None, "addresses": [
             {"ip": ip, "ms": ms, "in_use": ip == self.vpn_ip, "recommended": n == 0} for n, (ip, ms) in enumerate(ips)]}
 
+    def seen(self) -> None:
+        pass
+
     def status(self) -> dict:
         defs = [("panel", "aios-ui", "Control panel", "This panel", False, "aios-ui:local"),
                 ("tunnel", "cloudflared", "Cloudflare", "The way in, from Cloudflare", False, "cloudflare/cloudflared:latest"),
