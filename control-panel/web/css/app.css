@@ -2325,6 +2325,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .btn.btn-i { gap: 5px; }
 .btn.btn-i > svg.bi { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn.btn-i > svg.bi.round { width: 12px; height: 12px; }
+/* Stop's square: its straight edges fall between pixels and blur two wide; snap them to whole pixels */
+.btn.btn-i[data-act^="Stop"] > svg.bi { shape-rendering: crispEdges; }
 /* A locked backup: no Locked tag, only the Unlock button's padlock in the accent colour (phone and desktop) */
 .item.bk.locked .btn[aria-pressed="true"] > svg.bi { stroke: var(--accent); }
 /* Show output's and List updates' icons the size of What's waiting's (the same list icon just above them) */
