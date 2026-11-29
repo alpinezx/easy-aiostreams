@@ -197,14 +197,21 @@ BOOT_ID = uuid.uuid4().hex[:12]
 _status_cache: tuple[float, dict] | None = None
 
 
+def _status_data() -> dict:
+    data = backend.status()
+    # the add-ons whose phone release alert is on, so muting with a bell can say it turns that off too
+    return {**data, "phone_alerts": sorted(a for a, opt in MUTE_OPTION.items() if backend.phone_alert(opt))}
+
+
 @app.get("/api/status")
 async def status(user: str = Depends(current_user)):
     global _status_cache
     now = time.time()
     if _status_cache is None or now - _status_cache[0] > 2:
-        data = await asyncio.to_thread(backend.status)
+        data = await asyncio.to_thread(_status_data)
         _status_cache = (now, data)
     data = dict(_status_cache[1])
+    data["muted"] = muted_now(data)
     data["busy"] = jobs.current_id()
     data["net"] = await asyncio.to_thread(net_now)
     return data
@@ -412,8 +419,12 @@ async def maintenance(force: bool = False, user: str = Depends(current_user)):
 
 @app.get("/api/watchdog")
 async def watchdog(user: str = Depends(current_user)):
-    """The Phone alerts page: state, recent events, daily tally. The topic only masked."""
-    return await asyncio.to_thread(backend.watchdog_info)
+    """The Phone alerts page: state, recent events, daily tally. The topic only masked.
+    "muted" names the watchdog options whose add-on is muted on the Overview (their switch greys)."""
+    info = await asyncio.to_thread(backend.watchdog_info)
+    if isinstance(info, dict) and "options" in info:
+        info = {**info, "muted": sorted(MUTE_OPTION[a] for a in load_mutes())}
+    return info
 
 
 @app.post("/api/watchdog/options")
@@ -426,11 +437,117 @@ async def watchdog_option(request: Request, user: str = Depends(current_user)):
         body = {}
     name = body.get("name") if isinstance(body, dict) else None
     value = body.get("on", body.get("value")) if isinstance(body, dict) else None
+    # A muted add-on's release alert stays off: the bell on its Overview card is the way back
+    muted = next((MUTE_NAMES[a] for a, opt in MUTE_OPTION.items() if opt == name and a in load_mutes()), None)
+    if muted and value is True:
+        raise HTTPException(400, f"{muted} is muted on the Overview. Tap its bell to turn update alerts back on.")
     try:
         await asyncio.to_thread(backend.set_watchdog_option, name, value)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    global _status_cache
+    _status_cache = None   # the status lists the release alerts that are on (phone_alerts)
     return {name: value}
+
+
+# Update alerts per add-on: the bell on each add-on's Overview card. Muted, its card shows a newer
+# release as a plain grey line and its phone release alert is off. Muting turns that phone alert off
+# and remembers whether it was on, so unmuting puts it back. ui-state/update-mutes.json:
+# {"muted": {"aiometadata": {"phone": true}, ...}}. VPN, Caddy and Cloudflare Tunnel never mute.
+MUTE_OPTION = {"aiostreams": "updates", "aiometadata": "metadata", "aiomanager": "manager", "mediaflow": "mediaflow"}
+MUTE_NAMES = {"aiostreams": "AIOStreams", "aiometadata": "AIOMetadata", "aiomanager": "AIOManager", "mediaflow": "MediaFlow"}
+_mute_lock = threading.Lock()
+
+
+def _mutes_path() -> Path:
+    return config.STATE_DIR / "update-mutes.json"
+
+
+def load_mutes() -> dict[str, dict]:
+    try:
+        saved = json.loads(_mutes_path().read_text()).get("muted")
+    except Exception:
+        return {}
+    if not isinstance(saved, dict):
+        return {}
+    return {a: {"phone": bool(v.get("phone"))} for a, v in saved.items() if a in MUTE_OPTION and isinstance(v, dict)}
+
+
+def _save_mutes(mutes: dict) -> None:
+    tmp = _mutes_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps({"muted": mutes}))
+    tmp.replace(_mutes_path())
+
+
+def muted_now(st: dict) -> list[str]:
+    """The muted add-ons that are installed. An uninstalled add-on's mute is forgotten, so a
+    reinstall starts with its bell on."""
+    mutes = load_mutes()
+    # present in the status (from its settings file, so a stopped add-on counts) but empty: not set up
+    gone = [a for a in mutes if a != "aiostreams" and a in st and not st[a]]
+    # Never waits on the lock (this runs on the event loop): a bell being pressed right now wins,
+    # and the next status tidies up instead
+    if gone and _mute_lock.acquire(blocking=False):
+        try:
+            fresh = load_mutes()
+            for a in gone:
+                fresh.pop(a, None)
+            _save_mutes(fresh)
+        except OSError:
+            pass
+        finally:
+            _mute_lock.release()
+    return sorted(a for a in mutes if a not in gone)
+
+
+@app.post("/api/update-mutes")
+async def set_update_mute(request: Request, user: str = Depends(current_user)):
+    """The bell on an add-on's card: {"id": "aiometadata", "muted": true}. Returns what changed on the
+    phone side: "phone": "off" (muting turned it off), "on" (unmuting put it back), or null."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict) or body.get("id") not in MUTE_OPTION or not isinstance(body.get("muted"), bool):
+        raise HTTPException(400, "Bad request")
+    addon, mute = body["id"], body["muted"]
+    try:
+        phone = await asyncio.to_thread(_apply_mute, addon, mute)
+    except ValueError as e:
+        raise HTTPException(500, str(e))
+    global _status_cache
+    _status_cache = None
+    return {"id": addon, "muted": mute, "phone": phone}
+
+
+def _apply_mute(addon: str, mute: bool) -> str | None:
+    """Mute or unmute one add-on, with its phone release alert (in a worker thread: the phone
+    switch is written on the host). Returns "off", "on" or None, as set_update_mute says."""
+    opt = MUTE_OPTION[addon]
+    phone = None
+    with _mute_lock:
+        mutes = load_mutes()
+        if mute and addon not in mutes:
+            was_on = backend.phone_alert(opt)
+            if was_on:
+                try:
+                    backend.set_watchdog_option(opt, False)
+                except ValueError as e:
+                    raise ValueError(f"Couldn't turn its phone alert off: {e}")
+                phone = "off"
+            mutes[addon] = {"phone": bool(was_on)}
+        elif not mute and addon in mutes:
+            if mutes.pop(addon)["phone"] and backend.phone_alert(opt) is False:
+                try:
+                    backend.set_watchdog_option(opt, True)
+                    phone = "on"
+                except ValueError:
+                    pass   # the watchdog went away meanwhile: nothing to put back
+        try:
+            _save_mutes(mutes)
+        except OSError:
+            raise ValueError("Couldn't save that.")
+    return phone
 
 
 @app.post("/api/watchdog/events/clear")

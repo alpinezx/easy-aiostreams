@@ -1927,6 +1927,12 @@ class Backend:
                 "weekly_day": int(day) if day in {str(i) for i in range(1, 8)} else 7,
                 "weekly_time": weekly_time(kv)}
 
+    def phone_alert(self, name: str) -> bool | None:
+        """Whether one of the Phone alerts switches is on; None without a watchdog."""
+        if not self.p("watchdog-state/config").exists():
+            return None
+        return bool(self._watchdog_options().get(name))
+
     def set_watchdog_option(self, name: str, value) -> None:
         """The Phone alerts page's switches (update available, weekly check-in)
         and the check-in's day and hour. Kept in watchdog-state/options, which
