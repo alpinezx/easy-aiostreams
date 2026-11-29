@@ -482,7 +482,8 @@ class Backend:
     # ---- container stats (background, so /api/status stays fast) --------
     def _stats_loop(self):
         # Sampling every container costs Docker real CPU, so only do it while
-        # somebody has the panel open (status polls keep _last_view fresh).
+        # somebody has the panel in front of them (status polls from a tab that isn't
+        # in the background keep _last_view fresh).
         # Docker takes a second or two to answer for each container, so they're
         # asked all at once: fresh figures about every 3s, however many there are.
         pool = ThreadPoolExecutor(max_workers=8)
@@ -852,8 +853,11 @@ class Backend:
         via = sorted(set(dot))
         return {"state": "encrypted" if via else "plain" if plain else "unknown", "via": via}
 
-    def status(self) -> dict:
+    def seen(self) -> None:
+        """Somebody has the panel in front of them: keep the containers' figures coming."""
         self._last_view = time.time()
+
+    def status(self) -> dict:
         compose = _read(self.p("docker-compose.yml"))
         installed = bool(compose)
         vpn_mode = "container_name: gluetun" in compose
@@ -1225,7 +1229,7 @@ class Backend:
             if updates.get("available"):
                 updates = {**updates, "reboot": self.reboot_needed()}
             return {**hit, "updates": updates, "last": self._maint_last(), "proxies": self.proxies_info()}
-        info = {"space": self._maint_space(), "updates": self._maint_updates(), "logs": self._maint_logs(),
+        info = {"space": self._maint_space(), "updates": self._maint_updates_cached(force), "logs": self._maint_logs(),
                 "checked_at": now}
         self._maint_cache = (now, info)
         # Its own 3-hour cache (releases.py); Check now on the card asks again
@@ -1276,6 +1280,23 @@ class Backend:
             return got
         except Exception:
             return None
+
+    # apt's answer only changes when its lists are refreshed or a package goes in or out, and
+    # working it out costs about a second of a whole CPU core (apt's trial upgrade): it was
+    # most of the bump on opening the panel. So it's kept until one of these files changes
+    # (or a Maintenance job ends, which asks afresh, or 12 hours, in case a change slipped past them).
+    _APT_MARKS = "/var/lib/dpkg/status /var/lib/apt/lists /var/lib/apt/periodic/update-success-stamp"
+    _upd_cache: tuple[str, float, dict | None] = ("", 0.0, None)
+
+    def _maint_updates_cached(self, force: bool = False) -> dict:
+        mark = self._on_host("sh", "-c", f"stat -c %n:%Y {self._APT_MARKS} 2>/dev/null").strip()
+        was, at, hit = self._upd_cache
+        if hit is not None and not force and mark and mark == was and time.time() - at < 12 * 3600:
+            # Restart needed is one quick look, and can change without apt (a reboot)
+            return {**hit, "reboot": self.reboot_needed()} if hit.get("available") else hit
+        updates = self._maint_updates()
+        self._upd_cache = (mark, time.time(), updates)
+        return updates
 
     def _maint_updates(self) -> dict:
         os_name = self._host_os()

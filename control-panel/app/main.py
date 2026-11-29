@@ -204,8 +204,12 @@ def _status_data() -> dict:
 
 
 @app.get("/api/status")
-async def status(user: str = Depends(current_user)):
+async def status(bg: bool = False, user: str = Depends(current_user)):
+    """bg: from a tab in the background. It still gets an answer, but doesn't count as
+    somebody looking, so the containers' figures stop being sampled (Docker's CPU)."""
     global _status_cache
+    if not bg:
+        backend.seen()
     now = time.time()
     if _status_cache is None or now - _status_cache[0] > 2:
         data = await asyncio.to_thread(_status_data)
