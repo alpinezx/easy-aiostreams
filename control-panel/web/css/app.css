@@ -1142,7 +1142,7 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
   #jobs .item.job.act-ln > .act-head { grid-area: h; display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #jobs .item.job.act-ln > .job-open { grid-area: w; text-align: left; white-space: normal; max-width: none; }
   /* the bin always bottom right, level with the text's last line (never in the middle of a long text) */
-  #jobs .item.job.act-ln > .btn.job-x { grid-area: x; align-self: end; margin: -9px -8.5px -7px 8px; }   /* -8.5px: the icon under the filter card's bin */
+  #jobs .item.job.act-ln > .btn.job-x { grid-area: x; align-self: end; margin: -9px -13.5px -7px 8px; }   /* -13.5px: a little closer to the card's edge */
 }
 #dialog .wd-topic-err, .wd-topic-err { margin: -4px 0 0; color: var(--warn); font-size: .88rem; }
 .wd-topic-how { font-size: .88rem; margin: 0; }
