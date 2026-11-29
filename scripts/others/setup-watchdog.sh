@@ -1066,7 +1066,10 @@ check_weekly() {
     elif (( alerts )); then msg+=", $alerts alerts sent"
     else msg+=", no alerts"
     fi
-    (( reboots )) && msg+=", $reboots restart$( (( reboots > 1 )) && echo s)"
+    # The same for restarts: with one, the failing $( ) stopped the whole check-in under set -e
+    if (( reboots == 1 )); then msg+=", 1 restart"
+    elif (( reboots )); then msg+=", $reboots restarts"
+    fi
     msg+="."
     # Second line: "Disk 42%, backup today, 12 updates waiting (2 security)."
     local parts=() line
