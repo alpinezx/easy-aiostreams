@@ -40,11 +40,16 @@ export function ask({ title, body, confirmLabel, danger, options, alt }) {
     // The box to type the word in goes with the buttons (its label too), pinned at the bottom: on a phone with the
     // keyboard up only the text above scrolls, so the box never scrolls out of sight
     const gateBox = gate && gate.parentElement && gate.parentElement.classList.contains("field") ? gate.parentElement : gate;
+    // A "\n" in the body starts a new line
+    const text = body ? h("p", {}, ...body.split("\n").flatMap((t, i) => i ? [h("br"), t] : [t])) : null;
+    // options.first: the tick boxes straight under the title, the text after them (Uninstall: with a phone's
+    // keyboard up only the top of the scrolling part shows, and the boxes are what matter while typing)
+    const first = options && options.first;
+    if (first) options.el.classList.add("opts-first");
     openDialog([
       h("h3", { id: "dialog-title", text: title }),
-      // A "\n" in the body starts a new line
-      body ? h("p", {}, ...body.split("\n").flatMap((t, i) => i ? [h("br"), t] : [t])) : null,
-      options ? options.el : null,
+      first ? options.el : text,
+      first ? text : options ? options.el : null,
       gate ? h("div", { class: "dlg-foot" }, gateBox, btns) : btns,
     ]);
     if (gate) {          // confirm stays off until the word is typed
@@ -100,12 +105,11 @@ export async function runAction(act, params, lead) {
       backup.disabled = sel.value === "nightly";
       if (sel.value === "nightly") {
         backup.checked = true;
-        warn.textContent = "Nightly can upgrade AIOStreams' database, and once it has, stable won't start on it any more. "
-          + "The way back to stable is then restoring the backup this makes now, so Back up first stays on for this switch.";
+        warn.textContent = "Nightly can upgrade the database so stable won't start on it. Restoring this backup is then "
+          + "the way back, so Back up first stays on.";
       } else if (sel.value === "latest") {
-        warn.textContent = "This works if nightly hasn't upgraded AIOStreams' database. If it has, stable refuses to start and keeps "
-          + "restarting (its log says \"Database is at migration ...\"). The safe way back is restoring the backup made before "
-          + "you switched to nightly" + (wayBack ? `: ${wayBack.name} on the Backup & Restore tab.` : ", from the Backup & Restore tab.");
+        warn.textContent = "If nightly upgraded the database, stable won't start. Then restore the backup from before nightly"
+          + (wayBack ? `: ${wayBack.name}.` : ".");
       }
       warn.hidden = !sel.value;
     });
@@ -132,8 +136,7 @@ export async function runAction(act, params, lead) {
     const backup = h("input", { type: "checkbox", id: "meta-backup", checked: true });
     const res = await ask({
       title: `Update ${name}`,
-      body: `Gets its newest release and restarts it, so ${effect}. `
-        + "If the new release doesn't start, the previous one is put back by itself.",
+      body: `Gets its newest release and restarts it, so ${effect}. If it doesn't start, the previous one comes back.`,
       confirmLabel: "Update",
       options: { el: h("div", { class: "opts" }, h("label", { class: "check" }, backup, h("span", { text: "Back up first" }))),
         read: () => ({ backup: backup.checked }) },
@@ -144,8 +147,8 @@ export async function runAction(act, params, lead) {
     const backup = h("input", { type: "checkbox", id: "vpn-backup", checked: true });
     const res = await ask({
       title: "Update VPN",
-      body: "Gets the newest gluetun v3 release. If there is one and the VPN is on, the stack restarts and streams pause "
-        + "for up to a minute. If the new release doesn't connect, the previous one is put back by itself.",
+      body: "Gets the newest gluetun v3. If the VPN is on, streams pause for up to a minute. If it doesn't connect, "
+        + "the previous one comes back.",
       confirmLabel: "Update",
       options: { el: h("div", { class: "opts" }, h("label", { class: "check" }, backup, h("span", { text: "Back up first" }))),
         read: () => ({ backup: backup.checked }) },

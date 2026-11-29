@@ -146,21 +146,70 @@ check_site() {
     domain=$(site_domain)
     [[ -n "$domain" ]] || return 0
     if tunnel_on && ! tunnel_ready; then
-        FAIL_REASON="the Cloudflare Tunnel isn't connected, so https://$domain can't be reached from outside. Check: sudo bash setup-tunnel.sh status, docker logs cloudflared"
+        fail "Site is down" "The Cloudflare Tunnel isn't connected." "$(fix_logs cloudflared)"
         return 1
     fi
-    check_site_at "$domain" AIOStreams aiostreams "Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+    check_site_at "$domain" AIOStreams aiostreams "$(fix_restart aiostreams)"
+}
+
+# fail <title> <what happened> <what to do>: the alert's title and its two lines
+fail() {
+    FAIL_TITLE=$1 FAIL_REASON=$2 FAIL_FIX=$3
+}
+
+# The alert's second line, what to do. With the control panel its Open panel
+# button goes to the right page, so a few words do; without it, the command.
+# Restarting may not be the whole fix (something made it stop), so it always
+# points at the logs too.
+# fix_restart <container whose logs say why>
+fix_restart() {
+    if [[ -n "$(panel_domain)" ]]; then echo "Restart the stack or check the logs."
+    else echo "Restart the stack: sudo bash setup-aiostreams.sh, option 4. Logs: sudo docker logs $1"
+    fi
+}
+
+# fix_logs <container>...: "Check Caddy's and AIOStreams' logs."
+fix_logs() {
+    local c n names=() cmds=()
+    for c in "$@"; do
+        case "$c" in
+            caddy) n=Caddy ;;
+            aiostreams) n=AIOStreams ;;
+            aiometadata) n=AIOMetadata ;;
+            aiomanager) n=AIOManager ;;
+            mediaflow-proxy-light) n=MediaFlow ;;
+            *) n=$c ;;
+        esac
+        [[ "$n" == *s ]] && names+=("$n'") || names+=("$n's")
+        cmds+=("sudo docker logs $c")
+    done
+    if [[ -z "$(panel_domain)" ]]; then
+        local IFS=, j
+        j="${cmds[*]}"
+        echo "Check: ${j//,/, }"
+        return 0
+    fi
+    if (( ${#names[@]} == 1 )); then echo "Check ${names[0]} logs."
+    else echo "Check ${names[0]} and ${names[1]} logs."
+    fi
+}
+
+# fix_start <script> <container>: how to start an add-on that has stopped
+fix_start() {
+    if [[ -n "$(panel_domain)" ]]; then echo "Start it again or check the logs."
+    else echo "Start it: sudo bash $1, option 2. Logs: sudo docker logs $2"
+    fi
 }
 
 # An add-on's own address (the first site in its caddy.d file), loaded the
 # same way as the main site. Its health check has already passed by then, so
 # a failure here is Caddy's side: its site block or its certificate.
-# Args: caddy.d file, name, container, what to do when it's down behind Caddy.
+# Args: caddy.d file, name, container.
 check_addon_site() {
     local domain
     domain=$(awk 'NF && $1 !~ /^#/ && $2 == "{" && $1 ~ /\./ {print $1; exit}' "$INSTALL_DIR/caddy.d/$1" 2>/dev/null || true)
     [[ -n "$domain" ]] || return 0
-    check_site_at "$domain" "$2" "$3" "$4"
+    check_site_at "$domain" "$2" "$3" "$(fix_logs "$3")"
 }
 
 # Through a Cloudflare Tunnel cloudflared is the only way in. Asked once per
@@ -175,18 +224,19 @@ tunnel_ready() {
 # Directly: HTTPS on this server's port 443. Through a Cloudflare Tunnel: plain
 # HTTP from Caddy, over Docker's network as cloudflared asks it.
 check_site_at() {
-    local domain="$1" name="$2" ctr="$3" fix="$4" ip code rc=0
+    local domain="$1" name="$2" ctr="$3" fix="$4" ip code rc=0 site="Site is down"
+    [[ "$ctr" == aiostreams ]] || site="$name is down"
     if tunnel_on; then
         ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' caddy 2>/dev/null | awk '{print $1}')
         if [[ -z "$ip" ]]; then
-            FAIL_REASON="Caddy isn't running, so https://$domain is unreachable. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+            fail "Caddy is down" "Caddy has stopped, so $domain is offline." "$(fix_restart caddy)"
             return 1
         fi
         code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "$domain:80:$ip" "http://$domain/") || rc=$?
         case "$rc" in
             0) ;;
-            28) FAIL_REASON="https://$domain didn't answer within 15 seconds. Check: docker logs caddy, docker logs $ctr"; return 1 ;;
-            *) FAIL_REASON="Caddy isn't answering for $domain (curl error $rc). Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"; return 1 ;;
+            28) fail "$site" "$domain didn't answer within 15 seconds." "$(fix_logs caddy "$ctr")"; return 1 ;;
+            *) fail "Caddy is down" "Caddy isn't answering for $domain (error $rc)." "$(fix_restart caddy)"; return 1 ;;
         esac
     else
         code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "$domain:443:127.0.0.1" "https://$domain/") || rc=$?
@@ -197,15 +247,15 @@ check_site_at() {
         fi
         case "$rc" in
             0) ;;
-            7) FAIL_REASON="nothing is answering on port 443, so Caddy looks down and https://$domain is unreachable. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"; return 1 ;;
-            28) FAIL_REASON="https://$domain didn't answer within 15 seconds. Check: docker logs caddy, docker logs $ctr"; return 1 ;;
-            35|51|58|60) FAIL_REASON="the HTTPS certificate for $domain isn't valid (expired, or Caddy couldn't get one). Check: docker logs caddy"; return 1 ;;
-            *) FAIL_REASON="https://$domain couldn't be loaded (curl error $rc). Check: docker logs caddy"; return 1 ;;
+            7) fail "Caddy is down" "Nothing is answering on port 443, so $domain is offline." "$(fix_restart caddy)"; return 1 ;;
+            28) fail "$site" "$domain didn't answer within 15 seconds." "$(fix_logs caddy "$ctr")"; return 1 ;;
+            35|51|58|60) fail "Certificate invalid" "$domain's certificate isn't valid." "$(fix_logs caddy)"; return 1 ;;
+            *) fail "$site" "$domain couldn't be loaded (error $rc)." "$(fix_logs caddy)"; return 1 ;;
         esac
     fi
     case "$code" in
-        502|503|504) FAIL_REASON="https://$domain is up but $name isn't answering behind it (HTTP $code). $fix"; return 1 ;;
-        5??) FAIL_REASON="https://$domain answered with a server error (HTTP $code). Check: docker logs $ctr"; return 1 ;;
+        502|503|504) fail "$name is down" "$domain is up, but $name isn't answering behind it." "$fix"; return 1 ;;
+        5??) fail "$name is down" "$domain returned a server error (HTTP $code)." "$(fix_logs "$ctr")"; return 1 ;;
     esac
     return 0
 }
@@ -223,18 +273,18 @@ check_mediaflow() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="caddy is NOT running, so the main site and MediaFlow are both unreachable. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and MediaFlow are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' mediaflow-proxy-light 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="MediaFlow Proxy is NOT running. Fix: sudo bash setup-mediaflow.sh, option 2 (Start)"
+        fail "MediaFlow is down" "MediaFlow has stopped." "$(fix_start setup-mediaflow.sh mediaflow-proxy-light)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://mediaflow-proxy-light:8888/health >/dev/null 2>&1; then
-        FAIL_REASON="MediaFlow Proxy is running but not answering its health check. Check: docker logs mediaflow-proxy-light"
+        fail "MediaFlow is down" "MediaFlow is running but not responding." "$(fix_logs mediaflow-proxy-light)"
         return 1
     fi
-    check_addon_site 50-mediaflow.caddy "MediaFlow Proxy" mediaflow-proxy-light "Check: docker logs caddy, docker logs mediaflow-proxy-light"
+    check_addon_site 50-mediaflow.caddy MediaFlow mediaflow-proxy-light
 }
 
 # AIOMetadata the same way: no published port, so its own health check
@@ -249,18 +299,18 @@ check_aiometadata() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="caddy is NOT running, so the main site and AIOMetadata are both unreachable. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and AIOMetadata are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' aiometadata 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="AIOMetadata is NOT running. Fix: sudo bash setup-aiometadata.sh, option 2 (Start)"
+        fail "AIOMetadata is down" "AIOMetadata has stopped." "$(fix_start setup-aiometadata.sh aiometadata)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://aiometadata:3232/health/live >/dev/null 2>&1; then
-        FAIL_REASON="AIOMetadata is running but not answering its health check. Check: docker logs aiometadata"
+        fail "AIOMetadata is down" "AIOMetadata is running but not responding." "$(fix_logs aiometadata)"
         return 1
     fi
-    check_addon_site 55-aiometadata.caddy AIOMetadata aiometadata "Check: docker logs caddy, docker logs aiometadata"
+    check_addon_site 55-aiometadata.caddy AIOMetadata aiometadata
 }
 
 # AIOManager too: /api/health, what its own health check asks, which also
@@ -274,27 +324,27 @@ check_aiomanager() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="caddy is NOT running, so the main site and AIOManager are both unreachable. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and AIOManager are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' aiomanager 2>/dev/null)" != "true" ]]; then
-        FAIL_REASON="AIOManager is NOT running. Fix: sudo bash setup-aiomanager.sh, option 2 (Start)"
+        fail "AIOManager is down" "AIOManager has stopped." "$(fix_start setup-aiomanager.sh aiomanager)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://aiomanager:1610/api/health >/dev/null 2>&1; then
-        FAIL_REASON="AIOManager is running but not answering its health check. Check: docker logs aiomanager"
+        fail "AIOManager is down" "AIOManager is running but not responding." "$(fix_logs aiomanager)"
         return 1
     fi
-    check_addon_site 56-aiomanager.caddy AIOManager aiomanager "Check: docker logs caddy, docker logs aiomanager"
+    check_addon_site 56-aiomanager.caddy AIOManager aiomanager
 }
 
-# Sets FAIL_REASON on failure, for the alert text. The site is checked in
+# Sets FAIL_TITLE, FAIL_REASON and FAIL_FIX on failure, for the alert (fail). The site is checked in
 # every mode; the VPN checks only in VPN mode, the add-ons only if they're
 # set up.
 run_checks() {
-    FAIL_REASON=""
+    fail "" "" ""
     if vpn_mode_on && ! check_gluetun_tunnel; then
-        FAIL_REASON="gluetun tunnel appears to be DOWN (health check failing)"
+        fail "VPN is down" "The VPN tunnel isn't working." "$(fix_logs gluetun)"
         return 1
     fi
 
@@ -313,11 +363,13 @@ run_checks() {
     if (( ! aio_paused )); then
         if vpn_mode_on; then
             if ! aiostreams_running; then
-                FAIL_REASON="aiostreams is NOT running (tunnel is fine). In VPN mode nothing restarts it automatically. Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+                # In VPN mode nothing restarts it by itself
+                fail "AIOStreams is down" "AIOStreams has stopped." "$(fix_restart aiostreams)"
                 return 1
             fi
             if ! check_aiostreams_reachable; then
-                FAIL_REASON="aiostreams is running but unreachable through gluetun (likely stranded after a gluetun restart). Fix: sudo bash setup-aiostreams.sh, option 4 (Restart the stack)"
+                # Usually stranded in a dead network after gluetun restarted
+                fail "AIOStreams is down" "AIOStreams can't be reached through the VPN." "$(fix_restart aiostreams)"
                 return 1
             fi
         fi
@@ -411,7 +463,7 @@ check_disk() {
     fi
     flag_change disk "$now" \
         "Disk nearly full" \
-        "The server's disk is ${pct}% full (${free} free). Things start failing when it fills. See what's using it: sudo docker system df" \
+        "The server's disk is ${pct}% full (${free} free)."$'\n'"See what's using it: sudo docker system df" \
         "Disk ${pct}% full, ${free} free." \
         "Disk space is fine again" \
         "${pct}% used, ${free} free." \
@@ -466,14 +518,14 @@ check_cert() {
         [[ "$state" == "$was" ]] && continue
         echo "$state" > "$dir/$domain"
         if [[ "$state" == bad ]]; then
-            if send_ntfy "The HTTPS certificate for $domain runs out in $days days and Caddy hasn't renewed it. Check: docker logs caddy" \
+            if send_ntfy "$domain expires in $days days and hasn't renewed."$'\n'"$(fix_logs caddy)" \
                 "Certificate not renewing" 4 warning; then
                 log_event cert "The certificate for $domain runs out in $days days and hasn't been renewed. Alert sent."
             else
                 log_event cert "The certificate for $domain runs out in $days days and hasn't been renewed. The alert couldn't be sent (ntfy.sh unreachable)."
             fi
         else
-            if send_ntfy "The HTTPS certificate for $domain was renewed ($days days left)." "Certificate renewed" 2 white_check_mark; then
+            if send_ntfy "$domain renewed, $days days left." "Certificate renewed" 2 white_check_mark; then
                 log_event cert "Certificate for $domain renewed, $days days left. All-clear sent."
             else
                 log_event cert "Certificate for $domain renewed, $days days left. The all-clear couldn't be sent (ntfy.sh unreachable)."
@@ -572,14 +624,12 @@ check_updates() {
         done
         [[ "$running" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{4}-nightly$ ]] || return 0
         [[ "$latest" > "$running" ]] || return 0
-        what="A new AIOStreams nightly ($latest) is out"
+        what="AIOStreams nightly $latest is out"
     fi
     [[ "$(cat "$STATE_DIR/update-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/update-notified"
-    local how="Update with: sudo bash setup-aiostreams.sh, option 5."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then Update on the Overview (it offers a backup first)."
-    if send_ntfy "$what; this server runs $running. $how" \
-        "Update available" 3 package overview; then
+    if send_ntfy "$what; this server runs $running.$(update_how setup-aiostreams.sh 5)" \
+        "AIOStreams update" 3 package overview; then
         log_event update "$what (this server runs $running). Alert sent."
     else
         log_event update "$what (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -593,7 +643,7 @@ check_updates() {
 check_metadata_updates() {
     option_on metadata || return 0
     aiometadata_configured || return 0
-    local stamp="$STATE_DIR/metadata-checked" latest running how
+    local stamp="$STATE_DIR/metadata-checked" latest running
     if [[ -f "$stamp" ]] && (( $(date +%s) - $(stat -c %Y "$stamp") < 21600 )); then return 0; fi
     touch "$stamp"
     [[ "$(cat "$STATE_DIR/metadata-notified-day" 2>/dev/null)" == "$(date +%F)" ]] && return 0
@@ -610,9 +660,7 @@ check_metadata_updates() {
     [[ "$(cat "$STATE_DIR/metadata-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/metadata-notified"
     date +%F > "$STATE_DIR/metadata-notified-day"
-    how="Update with: sudo bash setup-aiometadata.sh, option 7."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then Update on AIOMetadata's card (it offers a backup first)."
-    if send_ntfy "AIOMetadata $latest is out; this server runs $running. $how" \
+    if send_ntfy "AIOMetadata $latest is out; this server runs $running.$(update_how setup-aiometadata.sh 7)" \
         "AIOMetadata update" 3 package overview; then
         log_event update "AIOMetadata $latest is out (this server runs $running). Alert sent."
     else
@@ -626,7 +674,7 @@ check_metadata_updates() {
 check_manager_updates() {
     option_on manager || return 0
     aiomanager_configured || return 0
-    local stamp="$STATE_DIR/manager-checked" latest running how
+    local stamp="$STATE_DIR/manager-checked" latest running
     if [[ -f "$stamp" ]] && (( $(date +%s) - $(stat -c %Y "$stamp") < 21600 )); then return 0; fi
     touch "$stamp"
     # Build releases (v1.8.5+build.2) have no image of their own, so the tag must be plain
@@ -642,9 +690,7 @@ check_manager_updates() {
     [[ "$(printf '%s\n%s\n' "$running" "$latest" | sort -V | tail -n 1)" == "$latest" ]] || return 0
     [[ "$(cat "$STATE_DIR/manager-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/manager-notified"
-    how="Update with: sudo bash setup-aiomanager.sh, option 7."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then Update on AIOManager's card (it offers a backup first)."
-    if send_ntfy "AIOManager $latest is out; this server runs $running. $how" \
+    if send_ntfy "AIOManager $latest is out; this server runs $running.$(update_how setup-aiomanager.sh 7)" \
         "AIOManager update" 3 package overview; then
         log_event update "AIOManager $latest is out (this server runs $running). Alert sent."
     else
@@ -658,7 +704,7 @@ check_manager_updates() {
 check_mediaflow_updates() {
     option_on mediaflow || return 0
     mediaflow_configured || return 0
-    local stamp="$STATE_DIR/mediaflow-checked" latest running how
+    local stamp="$STATE_DIR/mediaflow-checked" latest running
     if [[ -f "$stamp" ]] && (( $(date +%s) - $(stat -c %Y "$stamp") < 21600 )); then return 0; fi
     touch "$stamp"
     # Its releases are tagged without a v (1.1.2)
@@ -672,9 +718,7 @@ check_mediaflow_updates() {
     [[ "$(printf '%s\n%s\n' "$running" "$latest" | sort -V | tail -n 1)" == "$latest" ]] || return 0
     [[ "$(cat "$STATE_DIR/mediaflow-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/mediaflow-notified"
-    how="Update with: sudo bash setup-mediaflow.sh, option 10."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then Update on MediaFlow's card (it offers a backup first)."
-    if send_ntfy "MediaFlow Proxy $latest is out; this server runs $running. $how" \
+    if send_ntfy "MediaFlow $latest is out; this server runs $running.$(update_how setup-mediaflow.sh 10)" \
         "MediaFlow update" 3 package overview; then
         log_event update "MediaFlow Proxy $latest is out (this server runs $running). Alert sent."
     else
@@ -706,20 +750,25 @@ settled_release() {
         } | sort -V | tail -n 1 || true
 }
 
-# alert_proxy_release <option> <name> <latest> <running> <panel words> <ssh command>:
+# update_how <script> <option>: nothing with the control panel (Open panel goes
+# to the Update button), or a second line with the command without it
+update_how() {
+    [[ -n "$(panel_domain)" ]] || printf '\nUpdate: sudo bash %s, option %s.' "$1" "$2"
+}
+
+# alert_proxy_release <option> <name> <latest> <running> <ssh command>:
 # one alert per release, for Caddy and cloudflared
 alert_proxy_release() {
-    local opt=$1 name=$2 latest=$3 running=$4 how
+    local opt=$1 name=$2 latest=$3 running=$4 how=""
     [[ -n "$latest" && -n "$running" && "$running" != "$latest" ]] || return 0
     [[ "$(printf '%s\n%s\n' "$running" "$latest" | sort -V | tail -n 1)" == "$latest" ]] || return 0
     [[ "$(cat "$STATE_DIR/$opt-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/$opt-notified"
-    how="Update with: $6."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then $5."
+    [[ -n "$(panel_domain)" ]] || how=$'\n'"Update: $5."
     # Monthly automatic updates will get to it on their own
     grep -qx 'mode=monthly' "$INSTALL_DIR/auto-updates" 2>/dev/null \
-        && how="Automatic updates install it on the first Wednesday of the month. To update sooner: ${how#Update with: }"
-    if send_ntfy "$name $latest is out; this server runs $running. $how" \
+        && how=$'\n'"Automatic updates will install it on the first Wednesday of the month."
+    if send_ntfy "$name $latest is out; this server runs $running.$how" \
         "$name update" 3 package maint; then
         log_event update "$name $latest is out (this server runs $running). Alert sent."
     else
@@ -742,8 +791,7 @@ check_caddy_updates() {
         | grep -oP '^CADDY_VERSION=\Kv[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1) || true
     [[ -n "$running" ]] || return 0
     latest=$(settled_release caddyserver/caddy '^v2\.[0-9]+\.[0-9]+$')
-    alert_proxy_release caddy Caddy "$latest" "$running" \
-        "Update on the Maintenance page" "sudo bash setup-aiostreams.sh update-caddy"
+    alert_proxy_release caddy Caddy "$latest" "$running" "sudo bash setup-aiostreams.sh update-caddy"
 }
 
 # The same for cloudflared, on a Cloudflare Tunnel setup. Its releases are named
@@ -757,8 +805,7 @@ check_cloudflared_updates() {
     running=$(docker exec cloudflared cloudflared --version 2>/dev/null | awk 'NR == 1 {print $3}') || true
     [[ "$running" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$ ]] || return 0
     latest=$(settled_release cloudflare/cloudflared '^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$')
-    alert_proxy_release cloudflared cloudflared "$latest" "$running" \
-        "Update on the Maintenance page" "sudo bash setup-tunnel.sh update"
+    alert_proxy_release cloudflared cloudflared "$latest" "$running" "sudo bash setup-tunnel.sh update"
 }
 
 # The branch the control panel follows for its updates (main, or dev while
@@ -808,14 +855,14 @@ check_scripts() {
     echo "$key" > "$noted"
     touch "$sent"
     n=${#names[@]}
-    if (( n == 1 )); then msg="${names[0]} differs from GitHub's copy"
-    else msg="$n scripts differ from GitHub's copies: $(IFS=,; j="${names[*]}"; echo "${j//,/, }")"
+    if (( n == 1 )); then msg="${names[0]} differs from GitHub"
+    else msg="$n scripts differ from GitHub: $(IFS=,; j="${names[*]}"; echo "${j//,/, }")"
     fi
     [[ "$branch" == main ]] || msg+=" ($branch branch)"
     msg+="."
-    how="Download $( (( n == 1 )) && echo it || echo them) again with the command in $( (( n == 1 )) && echo its || echo their) guide."
-    [[ -n "$(panel_domain)" ]] && how="Use Open panel, then Update on the Scripts tab."
-    if send_ntfy "$msg $how" "Script updates" 2 page_facing_up scripts; then
+    how=""
+    [[ -n "$(panel_domain)" ]] || how=$'\n'"Download $( (( n == 1 )) && echo it || echo them) again with the command in $( (( n == 1 )) && echo its || echo their) guide."
+    if send_ntfy "$msg$how" "Script updates" 2 page_facing_up scripts; then
         log_event scripts "$msg Alert sent."
     else
         log_event scripts "$msg The alert couldn't be sent (ntfy.sh unreachable)."
@@ -829,7 +876,7 @@ check_scripts() {
 # makes a schedule safe to forget; a good one only with "backups=on". One
 # still "running" after an hour stopped without saying why.
 check_backup() {
-    local f="$INSTALL_DIR/backup-last-run" seen="$STATE_DIR/backup-seen" at status text last now title
+    local f="$INSTALL_DIR/backup-last-run" seen="$STATE_DIR/backup-seen" at status text last now title body
     [[ -f "$f" ]] || return 0
     IFS='|' read -r at status text < "$f" || return 0
     [[ "$at" =~ ^[0-9]+$ ]] || return 0
@@ -843,11 +890,13 @@ check_backup() {
         status=failed
     fi
     echo "$at" > "$seen"
+    # The text is one line in the file; the alert puts the rest after the first sentence on a line of its own
+    body=${text/. /.$'\n'}
     case "$status" in
         ok)
             if ! option_on backups; then
                 log_event backup "Scheduled backup made: $text"
-            elif send_ntfy "$text" "Backup made" 2 floppy_disk backups; then
+            elif send_ntfy "$body" "Backup made" 2 floppy_disk backups; then
                 log_event backup "Scheduled backup made: $text Alert sent."
             else
                 log_event backup "Scheduled backup made: $text The alert couldn't be sent (ntfy.sh unreachable)."
@@ -857,7 +906,7 @@ check_backup() {
         skipped) title="Scheduled backup skipped" ;;
         *) title="Scheduled backup failed" ;;
     esac
-    if send_ntfy "$text" "$title" 4 warning backups; then
+    if send_ntfy "$body" "B${title#Scheduled b}" 4 warning backups; then
         log_event backup "$title: $text Alert sent."
     else
         log_event backup "$title: $text The alert couldn't be sent (ntfy.sh unreachable)."
@@ -932,30 +981,29 @@ check_security() {
     [[ "$last" =~ ^[0-9]+$ ]] || last=0
     (( now - last >= 7 * 86400 )) || return 0
     echo "$now" > "$sent"
-    how="Install them with: sudo bash $INSTALL_DIR/setup-aiostreams.sh system-updates"
-    [[ -n "$(panel_domain)" ]] && how="Install them on the panel's Maintenance page (Open panel)."
-    local what
+    how="Install them: sudo bash $INSTALL_DIR/setup-aiostreams.sh system-updates"
+    [[ -n "$(panel_domain)" ]] && how="Check the Maintenance page."
+    local what pkgs
     what="$count security update$( (( count == 1 )) || echo s) $( (( count == 1 )) && echo has || echo have) waited $days days"
-    what+=" ($(IFS=,; j="${names[*]}"; echo "${j//,/, }")$( (( count > 3 )) && echo ", ..."))."
-    local why="This server doesn't install security updates by itself."
-    auto_updates_on && why="This server installs these by itself, so something may have stopped it."
-    if send_ntfy "$what $why $how" \
+    # The package names only in the Activity log; the alert stays short
+    pkgs=" ($(IFS=,; j="${names[*]}"; echo "${j//,/, }")$( (( count > 3 )) && echo ", ..."))."
+    if send_ntfy "$what."$'\n'"$how" \
         "Security updates waiting" 4 lock maint; then
-        log_event security "$what Alert sent."
+        log_event security "$what$pkgs Alert sent."
     else
-        log_event security "$what The alert couldn't be sent (ntfy.sh unreachable)."
+        log_event security "$what$pkgs The alert couldn't be sent (ntfy.sh unreachable)."
     fi
     return 0
 }
 
-# "Updates waiting: 12 (2 for security)." for the weekly check-in, or nothing without apt
+# "12 updates waiting (2 security)" for the weekly check-in, or nothing without apt
 updates_line() {
     local list n s
     list=$(upgradable) || return 0
     n=$(grep -c . <<< "$list" || true)
-    if (( n == 0 )); then echo "No updates waiting."; return 0; fi
+    if (( n == 0 )); then echo "no updates waiting"; return 0; fi
     s=$(grep -c -- '-security' <<< "$list" || true)
-    echo "Updates waiting: $n$( (( s )) && echo " ($s for security)")."
+    echo "$n update$( (( n == 1 )) || echo s) waiting$( (( s )) && echo " ($s security)")"
 }
 
 # How old the newest backup on this server is ("today", "3 days old"), or nothing
@@ -1014,14 +1062,27 @@ check_weekly() {
     pct=$(df -P "$INSTALL_DIR" 2>/dev/null | awk 'NR == 2 {print $5}')
     msg="Last 7 days: $((passed + failed)) check$( (( passed + failed == 1 )) || echo s)"
     (( failed )) && msg+=", $failed failed" || msg+=", all passed"
-    (( alerts )) && msg+=", $alerts alert$( (( alerts > 1 )) && echo s) sent" || msg+=", no alerts"
-    (( reboots )) && msg+=", $reboots restart$( (( reboots > 1 )) && echo s)"
+    # if, not && ||, and no failing $( ): with one alert || used to add "no alerts" too
+    if (( alerts == 1 )); then msg+=", 1 alert sent"
+    elif (( alerts )); then msg+=", $alerts alerts sent"
+    else msg+=", no alerts"
+    fi
+    # The same for restarts: with one, the failing $( ) stopped the whole check-in under set -e
+    if (( reboots == 1 )); then msg+=", 1 restart"
+    elif (( reboots )); then msg+=", $reboots restarts"
+    fi
     msg+="."
-    [[ -n "$pct" ]] && msg+=" Disk ${pct} used."
+    # Second line: "Disk 42%, backup today, 12 updates waiting (2 security)."
+    local parts=() line
+    [[ -n "$pct" ]] && parts+=("disk $pct")
     age=$(newest_backup_age)
-    [[ -n "$age" ]] && msg+=" Newest backup: $age."
+    [[ -n "$age" ]] && parts+=("backup $age")
     upd=$(updates_line)
-    [[ -n "$upd" ]] && msg+=" $upd"
+    [[ -n "$upd" ]] && parts+=("$upd")
+    if (( ${#parts[@]} )); then
+        line=$(IFS=,; j="${parts[*]}"; echo "${j//,/, }")
+        msg+=$'\n'"${line^}."
+    fi
     if send_ntfy "$msg" "Weekly check-in" 2 calendar; then
         log_event weekly "$msg Sent."
     else
@@ -1063,7 +1124,7 @@ do_run_check() {
         tally_check ok
         echo 0 > "$FAILCOUNT_FILE"
         if [[ "$alert_state" == "down" ]]; then
-            if send_ntfy "All checks passing again." "AIOStreams is back" 3 white_check_mark overview; then
+            if send_ntfy "All checks are passing again." "All clear" 3 white_check_mark overview; then
                 log_event recovered "All checks passing again. All-clear sent."
             else
                 log_event recovered "All checks passing again. The all-clear couldn't be sent (ntfy.sh unreachable)."
@@ -1079,7 +1140,7 @@ do_run_check() {
         echo "$fails" > "$FAILCOUNT_FILE"
         [[ "$fails" -eq 1 && "$alert_state" == "up" ]] && log_event fail "$FAIL_REASON"
         if [[ "$fails" -ge "$FAIL_THRESHOLD" && "$alert_state" == "up" ]]; then
-            if send_ntfy "${FAIL_REASON}." "AIOStreams is down" 5 rotating_light overview; then
+            if send_ntfy "$FAIL_REASON"$'\n'"$FAIL_FIX" "$FAIL_TITLE" 5 rotating_light overview; then
                 log_event alert "Still failing on the next check. Alert sent."
             else
                 log_event alert "Still failing on the next check. The alert couldn't be sent (ntfy.sh unreachable)."
@@ -1146,10 +1207,14 @@ do_boot() {
     # The scheduled reboot, planned in the 15 minutes before: said so, and a quiet alert
     [[ "$planned" =~ ^[0-9]+$ ]] || planned=0
     if (( planned > 0 && planned <= boot_at && boot_at - planned < 900 )); then why=" for its scheduled reboot"; prio=2; fi
+    # The alert: what happened, then how long it was down or when it was last seen
+    local body="The server restarted at $when$why."
     if (( shut > 0 && shut <= boot_at && shut >= last )); then
         down=" after a clean shutdown. It was down for $(rough_duration $(( boot_at - shut )))"
+        body+=$'\n'"It was down for $(rough_duration $(( boot_at - shut )))."
     elif (( last > 0 && last < boot_at )); then
         down=" without a clean shutdown (a crash or power cut?). It was last seen at $(date -d "@$last" '+%H:%M')"
+        body="The server restarted at $when$why without a clean shutdown."$'\n'"It was last seen at $(date -d "@$last" '+%H:%M')."
     fi
     if ! reboots_on; then
         log_event reboot "Server restarted at $when$why$down. No alert: restart alerts are off."
@@ -1157,7 +1222,7 @@ do_boot() {
     fi
     # A few tries: the network can take a moment after boot
     for _ in 1 2 3 4 5 6; do
-        if send_ntfy "The server restarted at $when$why$down." "Server restarted" "$prio" arrows_counterclockwise activity; then sent=1; break; fi
+        if send_ntfy "$body" "Server restarted" "$prio" arrows_counterclockwise activity; then sent=1; break; fi
         sleep 10
     done
     if (( sent )); then
@@ -1228,7 +1293,7 @@ do_configure() {
     echo -e "Subscribe first so you actually see it: open the ntfy app (or visit"
     echo -e "\033[1;36mhttps://ntfy.sh/$TOPIC\033[0m in a browser) and subscribe to topic '$TOPIC'."
     read -rp "Press Enter once you're subscribed and ready... "
-    if send_ntfy "If you see this, alerts are working." "Test alert" 3 bell; then
+    if send_ntfy "Test alerts are working." "Test alert" 3 bell; then
         echo "Sent. Confirm it arrived before continuing."
     else
         warn "Couldn't send it. Check network/DNS, then try option 4 (Send test alert) later."
@@ -1555,14 +1620,14 @@ do_check_now() {
     echo ""
     echo "Running every check once (nothing is saved or sent)..."
     if run_checks; then echo "All checks passed."
-    else echo "FAILED: $FAIL_REASON"
+    else echo "FAILED: $FAIL_REASON $FAIL_FIX"
     fi
     return 0
 }
 
 do_test_alert() {
     [[ -f "$CONFIG_FILE" ]] || error "Not configured yet, run Start first."
-    if send_ntfy "If you see this, alerts from the AIOStreams watchdog are working." "Test alert" 3 bell; then
+    if send_ntfy "Test alerts are working." "Test alert" 3 bell; then
         log_event test "Test alert sent."
         echo "Sent. Check your device."
     else
@@ -1633,7 +1698,7 @@ fi
 # state or sending anything. Exit 1 if a check fails.
 if [[ "${1:-}" == "check" ]]; then
     if run_checks; then echo "OK"; exit 0; fi
-    echo "FAIL: ${FAIL_REASON}"
+    echo "FAIL: $FAIL_REASON $FAIL_FIX"
     exit 1
 fi
 

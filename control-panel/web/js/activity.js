@@ -325,10 +325,10 @@ async function startRestore(it, restoreCmd, btn) {
   const el = h("div", { class: "opts" },
     h("ul", { class: "check-list ok" }, ...res.notes.map((n) => h("li", { text: n }))),
     asks.length ? h("ul", { class: "check-list" }, ...asks.map((q) => h("li", { text: q }))) : null,
-    asks.length ? h("p", { class: "small", text: "Restoring says yes to that. Turn the VPN back on afterwards if you want it." }) : null,
+    asks.length ? h("p", { class: "small", text: "Restoring says yes. Turn the VPN on again afterwards if you want it." }) : null,
     input);
   const ok = await ask({ title: "Restore this backup?", danger: true, confirmLabel: "Restore",
-    body: `Made ${ago(it.mtime)}. Streams stop for a minute or two, then the panel restarts. Your current setup is kept aside, not deleted.`,
+    body: `Made ${ago(it.mtime)}. Streams stop for a minute or two. Your current setup is kept aside.`,
     options: { el, gate: input, word: "restore", read: () => true } });
   if (!ok) return;
   try {
@@ -458,19 +458,20 @@ function backupsHead(n) {
     tog.setAttribute("aria-expanded", String(backupsOpen));
   } }, "Backups", chev());
   // Back up now moves from the page heading onto the Backups title row (saves a phone the heading's extra
-  // line), with or without backups. No count beside the title.
-  head.append(tog, now);
+  // line), with or without backups. The number of backups follows the chevron, folded or open, plain like Set
+  // aside's count (at the row's end it read as part of Back up now)
+  head.append(tog, n ? h("span", { class: "bk-count backups-count", text: String(n), title: `${n} backup${n === 1 ? "" : "s"}` }) : "", now);
   now.hidden = false;
 }
 PHONE.addEventListener("change", () => { backupsHead(backupsCount); asideHead(asideCount); });
 
-// Set aside by restores: the same fold on a phone, with the count in amber while it's folded, since
+// Set asides (by restores): the same fold on a phone, with the count in amber while it's folded, since
 // leftovers are clean-up waiting (this is what replaced the pill in the page heading)
 let asideOpen = false;
 try { asideOpen = localStorage.getItem("aios.asideOpen") === "1"; } catch (_) {}
-let asideCount = 0;
-function asideHead(n) {
-  asideCount = n;
+let asideCount = 0, asideSize = null;
+function asideHead(n, size = asideSize) {
+  asideCount = n; asideSize = size;
   const head = $("#aside-head"), card = $("#set-asides");
   card.classList.toggle("folded", !asideOpen);
   clear(head);
@@ -479,8 +480,11 @@ function asideHead(n) {
     try { localStorage.setItem("aios.asideOpen", asideOpen ? "1" : "0"); } catch (_) {}
     card.classList.toggle("folded", !asideOpen);
     tog.setAttribute("aria-expanded", String(asideOpen));
-  } }, "Set aside by restores", chev());
-  head.append(tog, h("span", { class: "bk-count aside-count", text: String(n) }));
+  } }, "Set asides", chev());
+  // the count just after the chevron, like Backups'; at the row's end the space they take, folded or open
+  head.append(tog, h("span", { class: "bk-count aside-count", text: String(n) }),
+    size != null ? h("span", { class: "aside-size", text: fmtBytes(size), title: "Space these folders take" }) : "");
+  head.classList.add("aside-head-left");
 }
 
 async function showSchedule() {
@@ -567,7 +571,9 @@ async function showSetAsides() {
   const items = await api("/api/set-asides");
   clear(box);
   wrap.hidden = !items.length;
-  asideHead(items.length);
+  // the folders' total size (any whose size is unknown left out; none known, no size)
+  const sized = items.filter((it) => it.size != null);
+  asideHead(items.length, sized.length ? sized.reduce((t, it) => t + it.size, 0) : null);
   for (const it of items) {
     const size = it.size != null ? fmtBytes(it.size) : "Size unknown";
     const when = it.when ? `set aside ${ago(it.when)}` : "";

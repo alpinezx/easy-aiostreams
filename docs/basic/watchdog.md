@@ -41,7 +41,7 @@ In the ntfy app (or your browser tab), subscribe to the exact topic name the scr
 
 **This does:** proves delivery actually works, before you ever need it for real.
 
-You should see **🔔 Test alert**: *"If you see this, alerts are working."*
+You should see **🔔 Test alert**: *"Test alerts are working."*
 
 If nothing shows up within a few seconds, don't move on yet. See the [advanced guide's troubleshooting section](../advanced/watchdog.md#troubleshooting).
 
@@ -49,8 +49,8 @@ If nothing shows up within a few seconds, don't move on yet. See the [advanced g
 
 ## What you'll get
 
-- **🚨 AIOStreams is down** if a check fails twice in a row (not on a single blip). It says what failed and how to fix it: the site isn't answering, Caddy is down, the certificate is broken, or, when they're set up, the VPN tunnel, MediaFlow Proxy, AIOMetadata or AIOManager.
-- **✅ AIOStreams is back** once everything passes again. One alert each way, not a repeat every check.
+- **🚨 ... is down** if a check fails twice in a row (not on a single blip). The title names what broke (AIOStreams, the site, Caddy, the VPN, or, when they're set up, MediaFlow, AIOMetadata or AIOManager), with one line on what failed and one on what to do.
+- **✅ All clear** once everything passes again. One alert each way, not a repeat every check.
 - **⚠️ Disk nearly full** at 90%, and **⚠️ Certificate not renewing** if Caddy hasn't renewed one with 10 days left, for your main domain or any add-on's subdomain (it says which). Each sends a quiet all-clear once it's fine again.
 - **Silence when you stop something on purpose** from its own menu (Stop AIOStreams in `setup-aiostreams.sh` or the control panel, Stop in `setup-mediaflow.sh`, `setup-aiometadata.sh` or `setup-aiomanager.sh`), or turn the VPN off. Only unexpected stops alert.
 

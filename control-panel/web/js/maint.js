@@ -106,6 +106,8 @@ function updates(m) {
   const desk = !PHONE_Q.matches;
   const waitingNow = pk.some((p) => !p.phased);
   const install = button("maint.updates", u.count > 0, "No updates are waiting. They show here when there are some.");
+  // Updates waiting: its words in the link colour, like Caddy's Update when a newer release is out
+  if (install && u.count > 0) install.classList.add("upd-new");
   const reboot = u.reboot ? h("button", { class: "btn small danger", type: "button", text: "Reboot server", onclick: rebootServer,
     disabled: !!(status && status.busy) || !!(last && last.last && last.last.running) }) : null;
   const plain = [
@@ -452,7 +454,7 @@ function proxies(m) {
       : i.running ? h("span", { class: "rs-word ok", text: "Up to date" }) : h("span", { class: "rs-word dim", text: "Not running" });
     const a = ((status && status.actions) || []).find((x) => x.id === `maint.${i.id}`);
     const old = !a || !a.available;   // the server's scripts are from before this button: greyed, a tap says so
-    const btn0 = h("button", { class: "btn small" + (fresh ? " primary" : "") + (phone ? " rs-wide" : ""), type: "button", text: "Update",
+    const btn0 = h("button", { class: "btn small" + (fresh ? " upd-new" : "") + (phone ? " rs-wide" : ""), type: "button", text: "Update",
       disabled: busy,
       title: fresh && !old ? `Update ${i.name} to ${i.latest}. The one it replaces comes back if the new one doesn't work.` : null,
       onclick: () => runAction(a) });

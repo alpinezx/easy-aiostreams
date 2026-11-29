@@ -247,19 +247,19 @@ const waitJob = async (id) => {
 };
 
 const UNINSTALL = {
-  aiometadata: { title: "AIOMetadata", action: "aiometadata.uninstall", image: "Remove the AIOMetadata and Redis images too",
-    body: "Its containers, its cache, its site and its saved settings are removed, including every configuration and account in its database. AIOStreams and the other add-ons stay. Remove it from your apps and AIOStreams afterwards." },
-  aiomanager: { title: "AIOManager", action: "aiomanager.uninstall", image: "Remove the AIOManager image too",
-    body: "Its container, its site and its saved settings are removed, including every login and everything synced to it. AIOStreams and the other add-ons stay. Addons it installed in your apps stay where they are." },
-  mediaflow: { title: "MediaFlow", action: "mediaflow.uninstall", image: "Remove the MediaFlow image too",
-    body: "Its container, its site, its saved settings (the API password too) and its fail2ban jail, if it has one, are removed. AIOStreams and the other add-ons stay. Switch AIOStreams' proxy setting off MediaFlow afterwards." },
+  aiometadata: { title: "AIOMetadata", action: "aiometadata.uninstall", image: "Remove the images",
+    body: "Removes it, its site and its database, every config and account included. Then remove it from your apps and AIOStreams." },
+  aiomanager: { title: "AIOManager", action: "aiomanager.uninstall", image: "Remove the image",
+    body: "Removes it, its site and its data, logins included. Addons it installed in your apps stay." },
+  mediaflow: { title: "MediaFlow", action: "mediaflow.uninstall", image: "Remove the image",
+    body: "Removes it, its site and its settings, the API password too. Then switch AIOStreams' proxy off MediaFlow." },
   // A restore leaves the retired relay out, so a backup can't bring it back
   webhook: { title: "the webhook relay", action: "webhook.uninstall", noBackup: true,
-    body: "Its container, its site, its reboot alert, its saved settings and its script are removed. AIOStreams and the other add-ons stay. It was retired, so it can't be set up again." },
-  vpn: { title: "the VPN", action: "vpn.uninstall", image: "Remove the gluetun image too",
-    body: "AIOStreams switches to a direct connection, and the VPN's container and everything saved for it, keys included, are removed. AIOStreams and Caddy stay." },
+    body: "Removes it, its site, its reboot alert and its script. It was retired, so it can't come back." },
+  vpn: { title: "the VPN", action: "vpn.uninstall", image: "Remove the image",
+    body: "Removes the VPN and its keys. AIOStreams connects directly." },
   alerts: { title: "phone alerts", action: "watchdog.uninstall",
-    body: "Stops the checks and removes the watchdog's timer, its restart alert, and everything it saved: the topic, the event history and the daily stats. Your subscription in the ntfy app isn't touched." },
+    body: "Stops the checks and removes the topic and history. Your ntfy app isn't touched." },
 };
 
 async function uninstall(id) {
@@ -273,14 +273,15 @@ async function uninstall(id) {
   const confs = h("input", { type: "checkbox", checked: true });
   const gate = h("input", { class: "input", type: "text", autocomplete: "off", spellcheck: "false", "aria-label": "Type uninstall to confirm" });
   const el = h("div", { class: "opts" },
-    u.noBackup ? null : h("label", { class: "check" }, backup, h("span", { text: "Back up first (a backup holds its settings, so this can be undone)" })),
+    u.noBackup ? null : h("label", { class: "check" }, backup, h("span", { text: "Back up first" })),
     u.image ? h("label", { class: "check" }, image, h("span", { text: u.image })) : null,
-    files.length ? h("label", { class: "check" }, confs, h("span", {}, "Delete the .conf ", files.length === 1 ? "file" : "files",
-      " in your home folder: ", h("span", { class: "mono", text: files.map((f) => f.split("/").pop()).join(", ") }))) : null,
+    // One line; which files (in the home folder) is on the box's tooltip
+    files.length ? h("label", { class: "check", title: files.join("\n") }, confs,
+      h("span", { text: `Delete the .conf ${files.length === 1 ? "file" : "files"} too` })) : null,
     h("label", { class: "field" }, h("span", { text: "Type uninstall to confirm" }), gate));
   const res = await ask({ title: `Uninstall ${u.title}?`, confirmLabel: "Uninstall", danger: true,
-    body: u.body + " Its card goes afterwards.",
-    options: { el, gate, word: "uninstall",
+    body: u.body,
+    options: { el, gate, word: "uninstall", first: true,
       read: () => ({ backup: !u.noBackup && backup.checked, remove_image: !!u.image && image.checked, delete_confs: files.length > 0 && confs.checked, confirm: gate.value.trim() }) } });
   if (!res) return;
   try {
