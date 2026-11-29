@@ -149,7 +149,7 @@ check_site() {
         fail "Site is down" "The Cloudflare Tunnel isn't connected." "$(fix_logs cloudflared)"
         return 1
     fi
-    check_site_at "$domain" AIOStreams aiostreams "$(fix_restart)"
+    check_site_at "$domain" AIOStreams aiostreams "$(fix_restart aiostreams)"
 }
 
 # fail <title> <what happened> <what to do>: the alert's title and its two lines
@@ -159,9 +159,12 @@ fail() {
 
 # The alert's second line, what to do. With the control panel its Open panel
 # button goes to the right page, so a few words do; without it, the command.
+# Restarting may not be the whole fix (something made it stop), so it always
+# points at the logs too.
+# fix_restart <container whose logs say why>
 fix_restart() {
-    if [[ -n "$(panel_domain)" ]]; then echo "Restart the stack."
-    else echo "Restart the stack: sudo bash setup-aiostreams.sh, option 4."
+    if [[ -n "$(panel_domain)" ]]; then echo "Restart the stack or check the logs."
+    else echo "Restart the stack: sudo bash setup-aiostreams.sh, option 4. Logs: sudo docker logs $1"
     fi
 }
 
@@ -191,10 +194,10 @@ fix_logs() {
     fi
 }
 
-# fix_start <script>: how to start an add-on that has stopped
+# fix_start <script> <container>: how to start an add-on that has stopped
 fix_start() {
-    if [[ -n "$(panel_domain)" ]]; then echo "Start it again."
-    else echo "Start it: sudo bash $1, option 2."
+    if [[ -n "$(panel_domain)" ]]; then echo "Start it again or check the logs."
+    else echo "Start it: sudo bash $1, option 2. Logs: sudo docker logs $2"
     fi
 }
 
@@ -226,14 +229,14 @@ check_site_at() {
     if tunnel_on; then
         ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' caddy 2>/dev/null | awk '{print $1}')
         if [[ -z "$ip" ]]; then
-            fail "Caddy is down" "Caddy has stopped, so $domain is offline." "$(fix_restart)"
+            fail "Caddy is down" "Caddy has stopped, so $domain is offline." "$(fix_restart caddy)"
             return 1
         fi
         code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "$domain:80:$ip" "http://$domain/") || rc=$?
         case "$rc" in
             0) ;;
             28) fail "$site" "$domain didn't answer within 15 seconds." "$(fix_logs caddy "$ctr")"; return 1 ;;
-            *) fail "Caddy is down" "Caddy isn't answering for $domain (error $rc)." "$(fix_restart)"; return 1 ;;
+            *) fail "Caddy is down" "Caddy isn't answering for $domain (error $rc)." "$(fix_restart caddy)"; return 1 ;;
         esac
     else
         code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "$domain:443:127.0.0.1" "https://$domain/") || rc=$?
@@ -244,7 +247,7 @@ check_site_at() {
         fi
         case "$rc" in
             0) ;;
-            7) fail "Caddy is down" "Nothing is answering on port 443, so $domain is offline." "$(fix_restart)"; return 1 ;;
+            7) fail "Caddy is down" "Nothing is answering on port 443, so $domain is offline." "$(fix_restart caddy)"; return 1 ;;
             28) fail "$site" "$domain didn't answer within 15 seconds." "$(fix_logs caddy "$ctr")"; return 1 ;;
             35|51|58|60) fail "Certificate invalid" "$domain's certificate isn't valid." "$(fix_logs caddy)"; return 1 ;;
             *) fail "$site" "$domain couldn't be loaded (error $rc)." "$(fix_logs caddy)"; return 1 ;;
@@ -270,11 +273,11 @@ check_mediaflow() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        fail "Caddy is down" "Caddy has stopped, so the main site and MediaFlow are offline." "$(fix_restart)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and MediaFlow are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' mediaflow-proxy-light 2>/dev/null)" != "true" ]]; then
-        fail "MediaFlow is down" "MediaFlow has stopped." "$(fix_start setup-mediaflow.sh)"
+        fail "MediaFlow is down" "MediaFlow has stopped." "$(fix_start setup-mediaflow.sh mediaflow-proxy-light)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://mediaflow-proxy-light:8888/health >/dev/null 2>&1; then
@@ -296,11 +299,11 @@ check_aiometadata() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        fail "Caddy is down" "Caddy has stopped, so the main site and AIOMetadata are offline." "$(fix_restart)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and AIOMetadata are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' aiometadata 2>/dev/null)" != "true" ]]; then
-        fail "AIOMetadata is down" "AIOMetadata has stopped." "$(fix_start setup-aiometadata.sh)"
+        fail "AIOMetadata is down" "AIOMetadata has stopped." "$(fix_start setup-aiometadata.sh aiometadata)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://aiometadata:3232/health/live >/dev/null 2>&1; then
@@ -321,11 +324,11 @@ check_aiomanager() {
         fi
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null)" != "true" ]]; then
-        fail "Caddy is down" "Caddy has stopped, so the main site and AIOManager are offline." "$(fix_restart)"
+        fail "Caddy is down" "Caddy has stopped, so the main site and AIOManager are offline." "$(fix_restart caddy)"
         return 1
     fi
     if [[ "$(docker inspect -f '{{.State.Running}}' aiomanager 2>/dev/null)" != "true" ]]; then
-        fail "AIOManager is down" "AIOManager has stopped." "$(fix_start setup-aiomanager.sh)"
+        fail "AIOManager is down" "AIOManager has stopped." "$(fix_start setup-aiomanager.sh aiomanager)"
         return 1
     fi
     if ! docker exec caddy wget -q -O /dev/null -T 5 http://aiomanager:1610/api/health >/dev/null 2>&1; then
@@ -361,14 +364,12 @@ run_checks() {
         if vpn_mode_on; then
             if ! aiostreams_running; then
                 # In VPN mode nothing restarts it by itself
-                fail "AIOStreams is down" "AIOStreams has stopped." "$(fix_restart)"
+                fail "AIOStreams is down" "AIOStreams has stopped." "$(fix_restart aiostreams)"
                 return 1
             fi
             if ! check_aiostreams_reachable; then
                 # Usually stranded in a dead network after gluetun restarted
-                local fix="Restart the stack or check the logs."
-                [[ -n "$(panel_domain)" ]] || fix=$(fix_restart)
-                fail "AIOStreams is down" "AIOStreams can't be reached through the VPN." "$fix"
+                fail "AIOStreams is down" "AIOStreams can't be reached through the VPN." "$(fix_restart aiostreams)"
                 return 1
             fi
         fi
