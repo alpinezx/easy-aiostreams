@@ -585,7 +585,7 @@ do_scheduled() {
     up=$(cut -d. -f1 /proc/uptime)
     if (( up < 300 )); then sleep $((300 - up)); fi
     if pgrep -f 'setup-(backup|aiostreams)\.sh restore' >/dev/null 2>&1; then
-        last_run skipped "A restore was running at the time."
+        last_run skipped "A restore was running, so no backup was made."
         echo "A restore is running. Skipped."
         return 0
     fi
@@ -594,25 +594,25 @@ do_scheduled() {
     newest=$(find "$BACKUP_HOME" -maxdepth 1 -type f -name 'aiostreams-backup-*.tar.gz' -printf '%T@ %s\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2)
     need=$(( 2 * ${newest:-50000000} ))
     if [[ "$pct" =~ ^[0-9]+$ && "$avail" =~ ^[0-9]+$ ]] && (( pct >= SCHEDULED_DISK_PCT || avail < need )); then
-        last_run skipped "The disk is ${pct}% full ($(numfmt --to=iec --suffix=B "$avail" 2>/dev/null || echo "$avail bytes") free), so no backup was made. Free up space, or delete old backups."
+        last_run skipped "The disk is ${pct}% full, so no backup was made. Free up space or delete old backups."
         echo "Disk ${pct}% full. Skipped."
         return 0
     fi
     # "running" while it works. If it stops without saying why, the watchdog
     # reports it as failed after an hour with this text; error() writes its own.
-    last_run running "It stopped partway. See: journalctl -u $BACKUP_UNIT"
+    last_run running "The backup stopped partway. Check: sudo journalctl -u $BACKUP_UNIT"
     SCHEDULED_RUN=true
     do_backup
     if [[ -z "$BACKUP_WRITTEN" ]] || ! tar -tzf "$BACKUP_WRITTEN" >/dev/null 2>&1; then
         [[ -n "$BACKUP_WRITTEN" ]] && rm -f -- "$BACKUP_WRITTEN"
-        error "The new backup didn't read back cleanly, so it was removed. Older backups were kept."
+        error "The new backup couldn't be read, so it was removed. Older backups were kept."
     fi
     size=$(du -h "$BACKUP_WRITTEN" | cut -f1)
     prune_scheduled
     local msg
     msg="$(basename "$BACKUP_WRITTEN"), ${size}B."
-    if (( PRUNED == 1 )); then msg+=" Removed the oldest scheduled one."; fi
-    if (( PRUNED > 1 )); then msg+=" Removed the $PRUNED oldest scheduled ones."; fi
+    if (( PRUNED == 1 )); then msg+=" Removed 1 old backup."; fi
+    if (( PRUNED > 1 )); then msg+=" Removed $PRUNED old backups."; fi
     last_run ok "$msg"
     echo "$msg"
     return 0
