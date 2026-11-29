@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 29 November 2026
 
+- **Fixed:** The Stop, Start and Restart icons on the Overview's Services rows (and the watchdog's Stop and Start) now look the same size: the Stop square is a touch smaller with tighter corners and sharp edges on a computer, and the Start triangle a touch bigger. (Panel 1.72.1, [#241](https://github.com/alpinezx/easy-aiostreams/pull/241))
 - Each add-on's card on the Overview (AIOStreams, AIOMetadata, AIOManager, MediaFlow) has a bell. Tap it to mute that add-on's updates: a newer release shows as a plain grey line, and its phone release alert is turned off and greyed on the Phone alerts page until the bell is tapped again, which turns the phone alert back on if the mute had turned it off. A newer release no longer fills the Overview's Update button: its icon (and word on a computer) turns the link colour instead. (Panel 1.72.0, [#240](https://github.com/alpinezx/easy-aiostreams/pull/240))
 - Activity reads the same on a computer and a phone: the status dot, a short time (now, 5m, 3h, 2d), the group, then what happened. On a phone the message starts on the line under them, and that top line never wraps, even with larger text, and the bin sits a little closer to the card's edge. Logs lines now start with the dot, then the date and time. (Panel 1.71.14, [#239](https://github.com/alpinezx/easy-aiostreams/pull/239))
 

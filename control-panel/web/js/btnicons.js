@@ -7,8 +7,10 @@ const RESTART = '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><p
 const UPDATE = '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>';
 const COPY = '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>';
 const BIN = '<path d="M4 7h16M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>';   // the same bin as the rows' and cards' icon-only ones
-const STOP = '<rect x="3" y="3" width="18" height="18" rx="2.5"/>';   // as big as the round icons look beside it
-const START = '<path d="M7 4v16l13-8z"/>';
+// Optical sizes: a square fills its box and reads heavy, a triangle fills half and reads light,
+// so Stop is drawn smaller and Start bigger than the round Restart beside them
+const STOP = '<rect x="3.5" y="3.5" width="17" height="17" rx="1"/>';
+const START = '<path d="M6 3v18l15-9z"/>';   // a touch right of centre, as play icons look centred that way
 const SHIELD = '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>';
 const BELL = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
 const CLOCK = '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>';
