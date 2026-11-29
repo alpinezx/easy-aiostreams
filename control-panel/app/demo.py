@@ -245,6 +245,9 @@ class DemoBackend:
                 ("aiometadata", "admin_key"): "demo-admin-key",
                 ("mediaflow", "api_password"): "demo-api-password"}.get((addon, name))
 
+    def phone_alert(self, name: str) -> bool | None:
+        return bool(self.wd_options.get(name))
+
     def set_watchdog_option(self, name: str, value) -> None:
         from .stack import TIME_RE
         ok = (name in ("updates", "reboots", "scripts", "backups", "security", "weekly", "metadata", "manager", "mediaflow", "caddy", "cloudflared") and isinstance(value, bool)) or \

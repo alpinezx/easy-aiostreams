@@ -59,6 +59,13 @@ function updateBits(st) {
       value = h("span", { class: "ok", text: "Up to date" });
     } else {
       const top = newer[0];
+      if (isMuted("aiostreams")) {
+        value = h("button", { class: "linkish dim", type: "button", title: "Update alerts are off. Click for what's new.",
+          onclick: () => openReleases(rel, running) }, nightly ? "Newer nightly out" : `${top.tag} out`);
+        const btns0 = rel && rel.releases.length ? [h("button", { class: "btn small", type: "button", text: "All releases",
+          onclick: () => openReleases(rel, running) })] : [];
+        return [value, sub, btns0, false];
+      }
       fresh = true;
       const when = top.published ? `, newest released ${ago(Date.parse(top.published) / 1000)}` : "";
       value = h("button", { class: "linkish warn", type: "button", title: `${count} behind${when}. Click for what's new; use Update to get it.`,
@@ -249,6 +256,52 @@ function stIcon(kind) {
 }
 const hot = (b, on) => { if (b && on) b.classList.add("primary"); return b; };
 
+// Update alerts per add-on: a bell in the card's corner (never on the VPN, Caddy or Cloudflare). Muted, a newer
+// release is a plain grey line and Update isn't coloured; muting also turns that add-on's phone release alert off,
+// and unmuting puts it back if the mute had turned it off (the server remembers). Kept on the server.
+const BELL_ON = '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>';
+const BELL_OFF = '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"/><path d="m2 2 20 20"/><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"/>';
+const isMuted = (id) => !!(lastSt && (lastSt.muted || []).includes(id));
+let belling = false;
+async function toggleBell(id, name) {
+  if (belling || !lastSt) return;
+  const off = isMuted(id);
+  if (!off) {
+    const phone = (lastSt.phone_alerts || []).includes(id);
+    const ok = await ask({ title: `Mute ${name} updates?`,
+      body: `Its card stops highlighting new releases${phone ? `, and its phone alert is turned off too` : ""}. Update still works.`,
+      confirmLabel: "Mute" });
+    if (!ok) return;
+  }
+  belling = true;
+  try {
+    const r = await api("/api/update-mutes", { method: "POST", body: JSON.stringify({ id, muted: !off }) });
+    lastSt.muted = (lastSt.muted || []).filter((x) => x !== id).concat(off ? [] : [id]);
+    if (r.phone === "off") lastSt.phone_alerts = (lastSt.phone_alerts || []).filter((x) => x !== id);
+    if (r.phone === "on") lastSt.phone_alerts = (lastSt.phone_alerts || []).concat([id]);
+    toast(off ? `${name}: update alerts on${r.phone === "on" ? ", phone alert back on" : ""}` : `${name}: update alerts off`);
+  } catch (e) {
+    toast(`Couldn't change it: ${e.message}`, true);
+  } finally {
+    belling = false;
+  }
+  keys["#hero"] = null;
+  hero(lastSt);
+}
+function bellBtn(id, name) {
+  const off = isMuted(id);
+  const b = h("button", { class: "btn small quiet fold-act bell-act" + (off ? " muted" : ""), type: "button",
+    "aria-pressed": String(!off), "aria-label": off ? `${name} update alerts off` : `${name} update alerts on`,
+    title: off ? `Update alerts off for ${name}. Tap to turn them on.` : `Update alerts on for ${name}. Tap to turn them off.`,
+    onclick: () => toggleBell(id, name) });
+  const i = h("span", { class: "fa-icon", "aria-hidden": "true" });
+  i.innerHTML = `<svg viewBox="0 0 24 24">${off ? BELL_OFF : BELL_ON}</svg>`;
+  b.append(i);
+  return b;
+}
+// Muted and a newer one out: a plain grey line, no arrow
+const mutedLine = (tag) => h("span", { class: "dim", title: "Update alerts are off for this add-on", text: `${tag} out` });
+
 function foldSum(items) {
   return h("ul", { class: "path-sum fold-sum" }, ...items.filter((x) => x && x[0]).map(([v, tone, title]) =>
     h("li", { class: tone || null, title: title || null }, v)));
@@ -305,7 +358,7 @@ function hero(st) {
     JSON.stringify(st.aiometadata || null), isFolded("aiometadata"),
     JSON.stringify(st.aiomanager || null), isFolded("aiomanager"), mgrRel.loading, mgrRel.list && mgrRel.list.checked_at,
     JSON.stringify(st.mediaflow || null), isFolded("mediaflow"), mfRel.loading, mfRel.list && mfRel.list.checked_at,
-    CARD_FOLDS.map(isFolded).join("")].join("|");
+    CARD_FOLDS.map(isFolded).join(""), (st.muted || []).join(",")].join("|");
   rebuild("#hero", key, (el) => {
     // The headline, and after it the "Script updates" pill while a setup script here differs
     // from GitHub (it drops below the headline when they don't fit on one line).
@@ -405,21 +458,22 @@ function metaCard(st, avail) {
   const mine = list && list.releases.find((r) => r.tag === running);
   const latest = !metaRel ? h("span", { class: "dim", text: "Checking…" })
     : !list ? h("span", { class: "warn", title: metaRel.error || "", text: "Couldn't check" })
+    : top && isMuted("aiometadata") ? mutedLine(top.tag)
     : h("span", { class: top ? "quiet" : "ok" }, top ? stIcon("up") : null, top ? `${top.tag} available` : "Up to date");
   const upd = avail["aiometadata.update"];
   const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
-    title: "Update AIOMetadata to its newest release, with a backup first", onclick: () => runAction(upd) }), "AIOMetadata", list, top, running), top) : null;
+    title: "Update AIOMetadata to its newest release, with a backup first", onclick: () => runAction(upd) }), "AIOMetadata", list, top, running), top && !isMuted("aiometadata")) : null;
   const updBtn = mkUpd();
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle("aiometadata", "AIOMetadata")),
     m.domain ? cardPages(m.domain, [["Dashboard", "/dashboard"], ["Configure", "/configure"]]) : null);
   if (isFolded("aiometadata")) {
     return h("section", { class: "panel ver-card folded", "aria-label": "AIOMetadata version" },
-      h("div", { class: "ver-head" }, title, foldSum([[running], [latest]]), foldAct(updBtn)));
+      h("div", { class: "ver-head" }, title, foldSum([[running], [latest]]), bellBtn("aiometadata", "AIOMetadata"), foldAct(updBtn)));
   }
   const col = (value, sub) => h("div", {}, h("div", { class: "ver-value" }, value), h("div", { class: "ver-sub", text: sub || "" }));
   return h("section", { class: "panel ver-card", "aria-label": "AIOMetadata version" },
-    h("div", { class: "ver-head" }, title, phCorner(updBtn, mkUpd)),
+    h("div", { class: "ver-head" }, title, bellBtn("aiometadata", "AIOMetadata"), phCorner(updBtn, mkUpd)),
     h("div", { class: "ver-grid" },
       col(running, mine && mine.published ? `Released ${ago(Date.parse(mine.published) / 1000)}` : ""),
       h("div", { class: "ver-right" },
@@ -470,23 +524,24 @@ function addonVerCard(st, avail, o) {
   const mine = list && running && list.releases.find((r) => r.tag === running);
   const latest = !rel ? h("span", { class: "dim", text: "Checking…" })
     : !list ? h("span", { class: "warn", title: rel.error || "", text: "Couldn't check" })
+    : top && isMuted(o.id) ? mutedLine(top.tag)
     : h("span", { class: top ? "quiet" : "ok" }, top ? stIcon("up") : null, top ? `${top.tag} available` : "Up to date");
   const upd = avail[`${o.id}.update`];
   const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
-    title: `Update ${o.name} to its newest release, with a backup first`, onclick: () => runAction(upd) }), o.name, list, top, running), top) : null;
+    title: `Update ${o.name} to its newest release, with a backup first`, onclick: () => runAction(upd) }), o.name, list, top, running), top && !isMuted(o.id)) : null;
   const updBtn = mkUpd();
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle(o.id, o.name)), o.pages || null);
   const shown = running || "Latest image";
   if (isFolded(o.id)) {
     return h("section", { class: "panel ver-card folded", "aria-label": `${o.name} version` },
-      h("div", { class: "ver-head" }, title, foldSum([[shown], [latest]]), o.foldCorner || null, foldAct(updBtn)));
+      h("div", { class: "ver-head" }, title, foldSum([[shown], [latest]]), o.foldCorner || null, bellBtn(o.id, o.name), foldAct(updBtn)));
   }
   const col = (value, sub) => h("div", {}, h("div", { class: "ver-value" }, value), h("div", { class: "ver-sub", text: sub || "" }));
   return h("section", { class: "panel ver-card", "aria-label": `${o.name} version` },
     // Phones show Update in the corner as folded does, so a corner only for the open card (Details) goes
     h("div", { class: "ver-head" }, title, o.corner && updBtn && o.corner !== o.foldCorner ? cls(o.corner, "ph-hide") : o.corner || null,
-      phCorner(updBtn, mkUpd)),
+      bellBtn(o.id, o.name), phCorner(updBtn, mkUpd)),
     h("div", { class: "ver-grid" },
       col(shown, mine && mine.published ? `Released ${ago(Date.parse(mine.published) / 1000)}`
         : running ? "" : "Pinned to a release at its next Update or Start"),
@@ -542,10 +597,11 @@ function versionCard(st, avail) {
     return h("section", { class: "panel ver-card folded", "aria-label": "AIOStreams version" },
       h("div", { class: "ver-head" }, title,
         foldSum([[nightly && running ? `Nightly ${running.slice(0, -8)}` : `v${st.version}`], [latest]]),
+        bellBtn("aiostreams", "AIOStreams"),
         btns[0] && btns[0].textContent === "Update" ? foldAct(btns[0]) : null));
   }
   return h("section", { class: "panel ver-card", "aria-label": "AIOStreams version" },
-    h("div", { class: "ver-head" }, title, upd && upd.available ? phCorner(btns[0], mkUpd) : null),
+    h("div", { class: "ver-head" }, title, bellBtn("aiostreams", "AIOStreams"), upd && upd.available ? phCorner(btns[0], mkUpd) : null),
     h("div", { class: "ver-grid" },
       // The channel as a word beside the version, not a pill
       col([`v${st.version}`, h("span", { class: "ver-chan", text: nightly ? "Nightly" : "Stable",

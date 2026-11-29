@@ -662,6 +662,44 @@ def test_phone_alerts_switches(client):
     assert client.get("/api/watchdog").json()["tally"] == []
 
 
+def test_update_bells_mute_cards_and_their_phone_alerts(client):
+    from app import main
+    assert client.post("/api/update-mutes", json={"id": "aiometadata", "muted": True}).status_code == 401
+    login(client)
+    main.backend.wd_options.update({"updates": False, "metadata": True, "manager": False, "mediaflow": False})
+    st = client.get("/api/status").json()
+    assert st["muted"] == [] and st["phone_alerts"] == ["aiometadata"]
+    for bad in ({}, {"id": "gluetun", "muted": True}, {"id": "caddy", "muted": True}, {"id": "aiometadata", "muted": "yes"}):
+        assert client.post("/api/update-mutes", json=bad).status_code == 400
+    # muting turns its phone alert off and remembers it was on; the switch greys and won't turn back on
+    assert client.post("/api/update-mutes", json={"id": "aiometadata", "muted": True}).json() == {"id": "aiometadata", "muted": True, "phone": "off"}
+    assert main.backend.wd_options["metadata"] is False
+    st = client.get("/api/status").json()
+    assert st["muted"] == ["aiometadata"] and st["phone_alerts"] == []
+    assert client.get("/api/watchdog").json()["muted"] == ["metadata"]
+    r = client.post("/api/watchdog/options", json={"name": "metadata", "on": True})
+    assert r.status_code == 400 and "muted on the Overview" in r.json()["detail"]
+    assert client.post("/api/watchdog/options", json={"name": "metadata", "on": False}).status_code == 200
+    # muting again changes nothing; unmuting puts the phone alert back
+    assert client.post("/api/update-mutes", json={"id": "aiometadata", "muted": True}).json()["phone"] is None
+    assert client.post("/api/update-mutes", json={"id": "aiometadata", "muted": False}).json()["phone"] == "on"
+    assert main.backend.wd_options["metadata"] is True and client.get("/api/status").json()["muted"] == []
+    # a phone alert that was off before stays off
+    assert client.post("/api/update-mutes", json={"id": "aiostreams", "muted": True}).json()["phone"] is None
+    assert client.post("/api/update-mutes", json={"id": "aiostreams", "muted": False}).json()["phone"] is None
+    assert main.backend.wd_options["updates"] is False
+    # an add-on that isn't set up any more has its mute forgotten
+    assert client.post("/api/update-mutes", json={"id": "mediaflow", "muted": True}).status_code == 200
+    saved = main.backend.status
+    main.backend.status = lambda: {**saved(), "mediaflow": None}
+    try:
+        main._status_cache = None
+        assert client.get("/api/status").json()["muted"] == []
+        assert main.load_mutes() == {}
+    finally:
+        main.backend.status = saved
+
+
 def test_phone_alerts_uninstall_then_its_script_can_go(client):
     login(client)
     a = actions.resolve("watchdog.uninstall")

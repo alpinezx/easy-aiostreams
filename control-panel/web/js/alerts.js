@@ -243,7 +243,18 @@ function proxyText(w) {
 function extras(w) {
   const opt = w.options || {};
   const save = (name, value) => api("/api/watchdog/options", { method: "POST", body: JSON.stringify({ name, value }) });
+  // An add-on muted with the bell on its Overview card: its release switch is off and greyed, and a tap says why
+  const MUTED_NAMES = { updates: "AIOStreams", metadata: "AIOMetadata", manager: "AIOManager", mediaflow: "MediaFlow" };
   const row = (name, title, text, disabled, after) => {
+    if ((w.muted || []).includes(name) && MUTED_NAMES[name]) {
+      const why = `${MUTED_NAMES[name]} is muted on the Overview. Tap its bell there to turn update alerts back on.`;
+      const input = h("input", { type: "checkbox", checked: false, "aria-disabled": "true" });
+      const sw = h("label", { class: "sw sw-muted", "aria-label": title, title: why }, input, h("i", { "aria-hidden": "true" }));
+      sw.addEventListener("click", (e) => { e.preventDefault(); toast(why, false, 7000); });
+      return h("div", { class: "wd-opt" },
+        h("span", {}, h("span", { class: "wd-opt-title", text: title }), h("span", { class: "dim wd-opt-text", text: "Muted on the Overview." })),
+        sw);
+    }
     const input = h("input", { type: "checkbox", checked: !!opt[name], disabled: !!disabled });
     input.addEventListener("change", async () => {
       input.disabled = true;
