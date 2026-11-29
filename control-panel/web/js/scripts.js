@@ -367,8 +367,7 @@ async function updateScript(x, cmd) {
     try { await navigator.clipboard.writeText(cmd); toast("Copied. Paste it into an SSH session."); } catch (_) { toast(cmd); }
   } });
   const ok = await ask({ title: `Update ${x.label}?`, confirmLabel: "Update",
-    body: `Replaces ${files} on this server with GitHub's newest copy (the ${(cmp && cmp.branch) || "main"} branch, which this panel follows). `
-      + "It's downloaded and checked first, so a failed download changes nothing.",
+    body: `Replaces ${files} with GitHub's newest copy (${(cmp && cmp.branch) || "main"} branch). It's checked first, so a failed download changes nothing.`,
     options: { el: h("div", { class: "opts upd-opts" }, copy), read: () => true } });
   if (!ok) return;
   try {

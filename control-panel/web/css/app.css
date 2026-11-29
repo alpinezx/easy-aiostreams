@@ -1974,7 +1974,7 @@ html:has(> body > .drawer:not([hidden]), > body > #dialog:not([hidden])) { overf
 .backups-head { font-size: 15px; font-weight: 600; margin: 28px 0 10px; }
 .backups-head[hidden] { display: none; }
 .bk-count { display: none; }
-/* Backup & Restore: Scheduled backups, Backups and Set aside by restores are cards that fold to a title and a
+/* Backup & Restore: Scheduled backups, Backups and Set asides are cards that fold to a title and a
    state or count, folded until opened. The backups sit inside as plain rows divided by faint lines (not cards
    in a card, which would cost a phone's filenames width). */
 #backup-schedule .sched-card { padding-left: 16px; padding-right: 16px; }   /* title level with Backups and Set aside */
@@ -1988,11 +1988,16 @@ html:has(> body > .drawer:not([hidden]), > body > #dialog:not([hidden])) { overf
 .bk-card.has-items .bk-count { display: inline; font-size: .86rem; font-weight: 400; color: var(--dim); }
 .bk-card.has-items.folded #backups { display: none; }
 /* Back up now on the Backups title row (activity.js moves it there while there are backups), plain, ending on
-   the card's text line with a tall tap target; the count beside the title, before the chevron */
+   the card's text line with a tall tap target */
 #view-backups #backups-head #backup-now { background: none; border-color: transparent; box-shadow: none; min-height: 0;
   padding: 9px 6px; margin: -9px -6px -9px auto; font-size: .9rem; font-weight: 600;
   color: color-mix(in srgb, var(--dim) 50%, var(--text)); }
 #view-backups #backups-head #backup-now:active { color: var(--text); }
+/* the number of backups just after the chevron, folded or open (Back up now keeps the row's right end), dim
+   and bold like Set aside's count */
+.bk-card.has-items .backups-count { font-weight: 600; }
+/* the smaller number on the title's baseline, not centred on its line (Back up now stays centred) */
+.bk-card.has-items .backups-head:has(> .backups-count) > .fold-toggle, .bk-card.has-items .backups-count { align-self: baseline; }
 .bk-card.has-items #backups:has(.item) { gap: 0; border-radius: 0; }
 /* no backups yet: the empty line sits in the card under the title row, divided like a backup row */
 .bk-card.has-items #backups:not(:has(.item)) { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; }
@@ -2000,6 +2005,15 @@ html:has(> body > .drawer:not([hidden]), > body > #dialog:not([hidden])) { overf
 #set-asides { margin-top: 18px; background: var(--raised); border: 1px solid var(--card-edge); border-radius: var(--radius); overflow: hidden; }
 #set-asides .sub-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 16px; font-size: .98rem; }
 #set-asides .aside-count { display: inline; font-size: .86rem; font-weight: 600; color: var(--dim); }
+/* the count just after the chevron, on the title's baseline, like Backups' */
+#set-asides .sub-head.aside-head-left { justify-content: flex-start; }
+#set-asides .sub-head.aside-head-left > .fold-toggle, #set-asides .sub-head.aside-head-left > .aside-count,
+#set-asides .sub-head > .aside-size { align-self: baseline; }
+/* the space the folders take, at the row's right end like Back up now on Backups' row, dim */
+#set-asides .aside-size { margin-left: auto; font-size: .86rem; font-weight: 600; color: var(--dim); white-space: nowrap; }
+/* the title never wraps (a phone's Firefox had it on two lines beside the count and size) */
+#set-asides .sub-head > .fold-toggle { white-space: nowrap; flex: none; }
+@media (max-width: 720px) { #set-asides .sub-head.aside-head-left, .bk-card.has-items .backups-head { column-gap: 8px; } }
 #set-asides.folded .aside-count { color: var(--warn); }
 #set-asides.folded .note, #set-asides.folded #set-aside-list { display: none; }
 #set-asides .note { margin: 0 16px 12px; }
@@ -3037,3 +3051,5 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
 /* A newer release or a script that differs from GitHub's: Update keeps its usual button, only its words and
    icon in the link colour (the Overview's Update does the same), so no filled box anywhere but a dialog's confirm */
 :is(#view-scripts, #view-maint) .btn.upd-new, :is(#view-scripts, #view-maint) .btn.upd-new:hover:not(:disabled, [aria-disabled="true"]) { color: var(--accent); font-weight: 600; }
+/* Uninstall: tick boxes straight under the title, the text after them, even room above and below the boxes */
+#dialog .opts.opts-first { margin-top: 14px; margin-bottom: 14px; }

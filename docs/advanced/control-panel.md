@@ -175,7 +175,7 @@ Backups are listed from root's and the login user's homes, merged by name. Locks
 
 **Scheduled backups** reads `backup-schedule`, `backup-last-run` (see the [backup guide](./backup-restore.md#scheduled-backups)) and whether `aiostreams-backup.timer` is active; if the schedule is on but the timer isn't, it says so and **Set** starts it again. Names with `-scheduled-` get the **Scheduled** label. The Overview's **Last backup** is the newest of any kind, amber only when the last scheduled run failed or was skipped. Without Phone alerts (or while it's stopped), the panel adds restarts, scheduled backups and skipped scheduled reboots to Activity itself: once a minute it compares the kernel's boot ID and the last-run files with what it saw before (kept in `ui-state/server-events.json`). While Phone alerts is on it leaves them to the watchdog.
 
-A restore moves the current install aside to `/opt/aiostreams.pre-restore-<date>-<time>` as a rollback copy, which the script never removes. Those show under **Set aside by restores** with Delete; the panel only deletes folders with exactly that name, next to the install folder.
+A restore moves the current install aside to `/opt/aiostreams.pre-restore-<date>-<time>` as a rollback copy, which the script never removes. Those show under **Set asides** with Delete; the panel only deletes folders with exactly that name, next to the install folder.
 
 Over SSH, a restore rebuilds the panel from the backup (if it was running then), after checking its subdomain. From the panel's own **Restore**, the panel stays up so the restore isn't cut off, then restarts itself a few seconds after (asking you to sign in again if the backup's login differs). While any action runs, the panel refuses to restart.
 
