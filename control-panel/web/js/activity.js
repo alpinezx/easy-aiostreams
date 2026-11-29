@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, Ago, fmtBytes, toast, timePicker, greyed } from "./util.js";
+import { $, h, clear, api, ago, agoShort, fmtBytes, toast, timePicker, greyed } from "./util.js";
 import { openJob, runAction, ask } from "./actions.js";
 
 // A backup's file name with a break allowed after each hyphen. The browser won't break a hyphen that's followed
@@ -171,14 +171,20 @@ export async function showActivity(status) {
   }
   // A log line: when (a pill, like Logs), a dot for how it went, then what happened. Done and Recovered are a
   // plain green dot; anything else also says its word, so the colour never carries it alone.
+  // the group's " · " drawn with narrow gaps (a monospace space is a whole character wide)
+  const groupParts = (group) => group ? group.split(" · ").flatMap((p, i) => (i ? [h("span", { class: "act-sep", text: "·" }), p] : [p])) : [];
   const line = (at, tone, word, open, group, extra) => {
     const dot = h("span", { class: "lg-dot " + (tone || "neutral"), role: "img", "aria-label": word, title: word });
+    // a phone's first line (and a computer's when the text wraps): dot, short time and the group, the text under them
+    const head = h("span", { class: "act-head", "aria-hidden": "true" },
+      h("span", { class: "act-ago", title: new Date(at * 1000).toLocaleString(), text: agoShort(at) }),
+      group ? h("span", { class: "dim" }, ...groupParts(group)) : null);
     return h("div", { class: "item job act-ln t-" + (tone || "neutral") + (tone === "warn" || tone === "bad" ? " " + tone : "") + extra },
-      dot, open,
-      // desktop: time, then name, then group (display: contents + order); a phone: line two, time then group
+      dot, head, open,
+      // a computer's one-line row: time, group, then what happened (display: contents + order)
       h("span", { class: "act-sub" },
-        h("span", { class: "lg-time", title: new Date(at * 1000).toLocaleString(), text: Ago(at) }),
-        h("span", { class: "act-grp dim", text: group })));
+        h("span", { class: "lg-time", title: new Date(at * 1000).toLocaleString(), text: agoShort(at) }),
+        h("span", { class: "act-grp dim" }, ...groupParts(group))));
   };
   for (const { job: j, event: e, sev: s } of rows) {
     if (s) {

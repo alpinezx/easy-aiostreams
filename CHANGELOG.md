@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 29 November 2026
+
+- Activity reads the same on a computer and a phone: the status dot, a short time (now, 5m, 3h, 2d), the group, then what happened. On a phone the message starts on the line under them, and that top line never wraps, even with larger text. Logs lines now start with the dot, then the date and time. (Panel 1.71.13)
+
 ## 28 November 2026
 
 - **Fixed:** On phones, Logs and Activity no longer pinch out wider than the screen, which left the cards looking off-centre. (Panel 1.71.12, [#238](https://github.com/alpinezx/easy-aiostreams/pull/238))

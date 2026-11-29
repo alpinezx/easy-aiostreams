@@ -91,6 +91,15 @@ export function ago(ts) {
   { const n = Math.round(s / 86400); return `${n}\u00a0day${n === 1 ? "" : "s"}\u00a0ago`; }
 }
 
+// The same, short, for Activity's lines: "now", "5m", "3h", "2d"
+export function agoShort(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 45) return "now";
+  if (s < 3600) return `${Math.round(s / 60)}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  return `${Math.round(s / 86400)}d`;
+}
+
 export const OUT_OF_REACH = "The panel is briefly out of reach while things restart. It comes back by itself.";
 
 // One "out of reach" notice per outage: a restart cuts off every request in flight, and one can fail
