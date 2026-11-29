@@ -4,7 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 29 November 2026
 
-- Activity reads the same on a computer and a phone: the status dot, a short time (now, 5m, 3h, 2d), the group, then what happened. On a phone the message starts on the line under them, and that top line never wraps, even with larger text, and the bin sits a little closer to the card's edge. Logs lines now start with the dot, then the date and time. (Panel 1.71.14)
+- Activity reads the same on a computer and a phone: the status dot, a short time (now, 5m, 3h, 2d), the group, then what happened. On a phone the message starts on the line under them, and that top line never wraps, even with larger text, and the bin sits a little closer to the card's edge. Logs lines now start with the dot, then the date and time. (Panel 1.71.14, [#239](https://github.com/alpinezx/easy-aiostreams/pull/239))
 
 ## 28 November 2026
 
