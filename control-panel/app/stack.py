@@ -1289,7 +1289,9 @@ class Backend:
     _upd_cache: tuple[str, float, dict | None] = ("", 0.0, None)
 
     def _maint_updates_cached(self, force: bool = False) -> dict:
-        mark = self._on_host("sh", "-c", f"stat -c %n:%Y {self._APT_MARKS} 2>/dev/null").strip()
+        # Debian has no update-success-stamp: stat then fails for it, and _on_host drops the
+        # whole answer on a failure, so the lines it did print must still count
+        mark = self._on_host("sh", "-c", f"stat -c %n:%Y {self._APT_MARKS} 2>/dev/null || true").strip()
         was, at, hit = self._upd_cache
         if hit is not None and not force and mark and mark == was and time.time() - at < 12 * 3600:
             # Restart needed is one quick look, and can change without apt (a reboot)

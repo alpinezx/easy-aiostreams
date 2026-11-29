@@ -1281,6 +1281,12 @@ def test_the_updates_check_is_kept_until_apt_changes():
     marks["m"] = ""
     get(); get()
     assert len(runs) == 6                                       # can't tell: never reused
+    # Debian has no update-success-stamp: stat fails for that one, and the look must still
+    # succeed (_on_host returns nothing on a failure, which would never reuse the answer)
+    cmds = []
+    ns._on_host = lambda *a, **k: cmds.append(a) or "x"
+    get()
+    assert cmds[0][-1].rstrip().endswith("|| true")
 
 
 def test_a_background_tab_doesnt_keep_the_figures_sampled(client):
