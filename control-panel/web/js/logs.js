@@ -227,8 +227,8 @@ function node(l) {
   // An opened line wraps and lays out its JSON, with a copy icon for that one line.
   const json = l.open ? pretty(l) : null;
   const el = h("div", { class: `lg-ln ${l.cls}${l.noise ? " quiet" : ""}${l.open ? " open" : ""}` },
-    l.time ? h("time", { class: "lg-time", text: l.time }) : null,
     h("i", { class: "lg-dot", "aria-hidden": "true" }),
+    l.time ? h("time", { class: "lg-time", text: l.time }) : null,
     h("span", { class: "lg-msg" },
       l.mod ? h("span", { class: "lg-mod", text: `[${l.mod}] ` }) : null,
       l.msg,
