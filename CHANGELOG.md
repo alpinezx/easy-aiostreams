@@ -4,7 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 30 November 2026
 
-- **Fixed:** Logging in to the panel costs much less CPU: the Overview's update notice no longer runs Docker's disk-usage count (about half a second of CPU on a small server; only Maintenance needs it), and container figures are read in one quick reading each instead of two a second apart. Caddy's note when AIOStreams' dashboard closes a live feed with an address ending in `?since=...` is now hidden as noise like the rest. (Panel 1.72.4)
+- **Fixed:** Logging in to the panel costs much less CPU: the Overview's update notice no longer runs Docker's disk-usage count (about half a second of CPU on a small server; only Maintenance needs it), and container figures are read in one quick reading each instead of two a second apart. Caddy's note when AIOStreams' dashboard closes a live feed with an address ending in `?since=...` is now hidden as noise like the rest. (Panel 1.72.4, [#244](https://github.com/alpinezx/easy-aiostreams/pull/244))
 
 ## 29 November 2026
 
