@@ -421,6 +421,12 @@ async def maintenance(force: bool = False, user: str = Depends(current_user)):
     return await asyncio.to_thread(backend.maintenance_info, force)
 
 
+@app.get("/api/update-notice")
+async def update_notice(user: str = Depends(current_user)):
+    """The Overview's update pill: system updates and proxy releases, without the disk count."""
+    return await asyncio.to_thread(backend.update_notice)
+
+
 @app.get("/api/watchdog")
 async def watchdog(user: str = Depends(current_user)):
     """The Phone alerts page: state, recent events, daily tally. The topic only masked.

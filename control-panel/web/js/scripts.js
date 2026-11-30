@@ -277,7 +277,7 @@ function openStack(items) {
 
 // The Overview rebuilds its top row now and then; it calls this to fill the pill in again
 export function pill() {
-  if (!maintAsked) { maintAsked = true; api("/api/maintenance").then((m) => { maint = m; pill(); }).catch(() => {}); }
+  if (!maintAsked) { maintAsked = true; api("/api/update-notice").then((m) => { maint = m; pill(); }).catch(() => {}); }
   const items = upItems();
   for (const el of [$("#scripts-pill")]) {
     if (!el) continue;

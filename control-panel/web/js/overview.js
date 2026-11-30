@@ -130,7 +130,8 @@ export function record(st) {
   feedNet(st.net);
   for (const s of st.services) {
     if (s.state !== "running") { hist[s.key] = []; continue; }
-    (hist[s.key] ||= []).push(s.cpu ?? 0);
+    if (s.cpu == null) continue;   // no figure yet, the first few seconds after a login
+    (hist[s.key] ||= []).push(s.cpu);
     if (hist[s.key].length > 70) hist[s.key].shift();   // about 3.5 minutes at a look every 3s
   }
 }

@@ -1304,6 +1304,24 @@ def test_a_background_tab_doesnt_keep_the_figures_sampled(client):
         main.backend.seen = real
 
 
+def test_the_update_pill_skips_dockers_disk_count(client):
+    """Every login fills the Overview's update pill. Docker's disk-usage count costs about half a
+    second of CPU, so the pill's own endpoint leaves it to the Maintenance page."""
+    from types import SimpleNamespace
+    from app import stack
+    assert client.get("/api/update-notice").status_code == 401
+    login(client)
+    r = client.get("/api/update-notice")
+    assert r.status_code == 200 and set(r.json()) == {"updates", "proxies"}
+    b = object.__new__(stack.Backend)
+    b._client = SimpleNamespace(df=lambda: (_ for _ in ()).throw(AssertionError("df asked")))
+    b._maint_updates_cached = lambda force=False: {"available": False}
+    b.proxies_info = lambda: {"items": []}
+    assert b.update_notice() == {"updates": {"available": False}, "proxies": {"items": []}}
+    scripts = (Path(__file__).parent.parent / "web" / "js" / "scripts.js").read_text(encoding="utf-8")
+    assert 'api("/api/update-notice")' in scripts and 'api("/api/maintenance")' not in scripts
+
+
 def test_the_page_offers_restart_for_exactly_what_the_server_allows():
     import re
     from pathlib import Path
@@ -1479,6 +1497,24 @@ def test_noise_rules_table():
     assert len({r.name for r in n.RULES}) == len(n.RULES)
     assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.RESUME_GRACE, n.VPN_HEAL_WITHIN, n.VPN_HEAL_MAX) == (10, 60, 180, 60, 300, 2)
     assert n.QUIET_WINDOW_SERVICES == {"caddy", "cloudflared"}
+
+
+def test_stream_rules_allow_a_query_string():
+    """AIOStreams' dashboard asks for /logs/stream?since=103: the stream rules match with or without one."""
+    from app import noise as n
+    by = {r.name: r.regex for r in n.RULES}
+    for uri in ("/api/v1/dashboard/logs/stream?since=103", "/api/v1/dashboard/system/stream"):
+        cut = ('{"level":"warn","logger":"http.handlers.reverse_proxy","msg":"aborting with incomplete response",'
+               '"upstream":"aiostreams:3000","request":{"uri":"' + uri + '"},"error":"reading: unexpected EOF"}')
+        dial = ('{"level":"error","msg":"dial tcp 172.18.0.3:3000: connect: connection refused",'
+                '"request":{"uri":"' + uri + '"}}')
+        tunnel = f'ERR Request failed error="unexpected EOF" connIndex=3 dest=https://aio.example.com{uri} event=0 type=http'
+        assert by["dashboard-cut"].search(cut), uri
+        assert by["dashboard-reconnect"].search(dial), uri
+        assert by["tunnel-live-page-cut"].search(tunnel), uri
+    # A dashboard address that isn't a live stream stays out
+    other = cut.replace(uri, "/api/v1/dashboard/streams?page=2")
+    assert not by["dashboard-cut"].search(other)
 
 
 def test_noise_rules_match_logs_js():

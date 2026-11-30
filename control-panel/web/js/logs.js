@@ -17,8 +17,8 @@ const NOISE = [
   /aborting with incomplete response.*\/api\/logs\//,   // logs-page-closed
   /aborting with incomplete response.*"error":"[^"]*context canceled"/,   // live-page-left
   /aborting with incomplete response.*"error":"writing: /,   // viewer-hung-up
-  /aborting with incomplete response.*"uri":"\/api\/v1\/dashboard\/[^"]*\/stream".*"error":"reading: unexpected EOF"/,   // dashboard-cut
-  /dial tcp [0-9.]+:3000: connect: connection refused.*"uri":"\/api\/v1\/dashboard\/[^"]*\/stream"/,   // dashboard-reconnect
+  /aborting with incomplete response.*"uri":"\/api\/v1\/dashboard\/[^"?]*\/stream[?"].*"error":"reading: unexpected EOF"/,   // dashboard-cut
+  /dial tcp [0-9.]+:3000: connect: connection refused.*"uri":"\/api\/v1\/dashboard\/[^"?]*\/stream[?"]/,   // dashboard-reconnect
   /exiting; byeee/,   // caddy-stop-byeee
   /shutting down apps, then terminating/,   // caddy-stop-apps
   /servers shutting down with eternal grace period/,   // caddy-stop-grace
@@ -41,7 +41,7 @@ const QUIET = [
   /canceled by remote with error code 0\b/,   // tunnel-visitor-closed
   /error="Incoming request ended abruptly: context canceled"/,   // tunnel-visitor-gave-up
   /ERR {2}error="unexpected EOF" .*originService=/,   // tunnel-cut-first-half
-  /Request failed error="unexpected EOF" .*dest=https?:\/\/[^/ ]+\/api\/(logs\/[^ ]*|[^ ?]*\/stream) /,   // tunnel-live-page-cut
+  /Request failed error="unexpected EOF" .*dest=https?:\/\/[^/ ]+\/api\/(logs\/[^ ]*|[^ ?]*\/stream(\?[^ ]*)?) /,   // tunnel-live-page-cut
   /\[Cache-Health\] ℹ /,   // aiometadata-cache-stats
   /\[HTTP-Timing\]\s+WARN\s.* took \d+ms/,   // aiometadata-slow-answer
   /WARN\s+Did not close cleanly: /,   // aiometadata-unclean-close
