@@ -411,6 +411,7 @@ class Backend:
         self._client = None
         self._stats: dict[str, dict] = {}
         self._netprev: dict[str, tuple[float, int, int]] = {}   # each container's last byte counts, for its speed
+        self._cpuprev: dict[str, tuple[int, int]] = {}   # each container's last CPU and system counters, for its CPU %
         self._last_view = 0.0          # when /api/status was last asked for
         self._cert_cache: dict = {}
         threading.Thread(target=self._stats_loop, daemon=True).start()
@@ -484,12 +485,14 @@ class Backend:
         # Sampling every container costs Docker real CPU, so only do it while
         # somebody has the panel in front of them (status polls from a tab that isn't
         # in the background keep _last_view fresh).
-        # Docker takes a second or two to answer for each container, so they're
-        # asked all at once: fresh figures about every 3s, however many there are.
+        # One-shot readings: Docker answers at once instead of taking a second reading a
+        # second later, which halves its work. CPU % comes from this reading and the last.
+        # Asked all at once, fresh figures about every 3s, however many containers there are.
         pool = ThreadPoolExecutor(max_workers=8)
         while True:
             if time.time() - self._last_view > 45:
                 self._stats = {}
+                self._cpuprev = {}
                 try:
                     self._cpu_prev = self._cpu_read()     # so the next visitor's CPU figure needn't wait
                 except Exception:
@@ -500,19 +503,24 @@ class Backend:
                 list(pool.map(self._sample, self.client.containers.list()))
             except Exception:
                 pass
-            time.sleep(1)
+            time.sleep(3)
 
     def _sample(self, c):
-        """One container's CPU, memory and network speed, into _stats."""
+        """One container's CPU, memory and network speed, into _stats. CPU % needs the
+        previous reading, so a container's first one has memory but no CPU yet."""
         try:
-            s = c.stats(stream=False)
-            cpu = s["cpu_stats"]["cpu_usage"]["total_usage"] - s["precpu_stats"]["cpu_usage"]["total_usage"]
-            sysd = s["cpu_stats"].get("system_cpu_usage", 0) - s["precpu_stats"].get("system_cpu_usage", 0)
-            ncpu = s["cpu_stats"].get("online_cpus") or 1
-            pct = (cpu / sysd * ncpu * 100.0) if sysd > 0 else 0.0
+            s = c.stats(stream=False, one_shot=True)
+            cs = s["cpu_stats"]
+            total, system = cs["cpu_usage"]["total_usage"], cs.get("system_cpu_usage", 0)
+            ncpu = cs.get("online_cpus") or 1
+            prev = self._cpuprev.get(c.name)
+            self._cpuprev[c.name] = (total, system)
             ms = s.get("memory_stats", {})
             used = ms.get("usage", 0) - ms.get("stats", {}).get("inactive_file", ms.get("stats", {}).get("cache", 0))
-            row = {"cpu": round(max(pct, 0), 1), "mem": max(used, 0)}
+            row = {"mem": max(used, 0)}
+            # A restarted container's counter starts again from 0: no figure until the next reading
+            if prev and system > prev[1] and total >= prev[0]:
+                row["cpu"] = round((total - prev[0]) / (system - prev[1]) * ncpu * 100.0, 1)
             # Network speed, down and up, from its byte counts since the last look. A
             # container on the VPN's network (AIOStreams) has none of its own: gluetun's covers it.
             nets = s.get("networks") or {}
@@ -1234,6 +1242,12 @@ class Backend:
         self._maint_cache = (now, info)
         # Its own 3-hour cache (releases.py); Check now on the card asks again
         return {**info, "last": self._maint_last(), "proxies": self.proxies_info()}
+
+    def update_notice(self) -> dict:
+        """The Overview's update pill: system updates and proxy releases only. Leaves out
+        Docker's disk-usage count (about half a second of CPU on a small server), which
+        only the Maintenance page shows; asked at every login, that was the login's spike."""
+        return {"updates": self._maint_updates_cached(), "proxies": self.proxies_info()}
 
     def _maint_space(self) -> dict:
         images = count = build = journal = 0

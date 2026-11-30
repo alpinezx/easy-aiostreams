@@ -44,3 +44,26 @@ def test_no_ticks_keeps_last_figure(monkeypatch):
     b = object.__new__(stack.Backend)
     assert b._cpu_pct() == 10.0
     assert b._cpu_pct() == 10.0
+
+
+def test_container_cpu_from_two_one_shot_readings():
+    """Docker is asked for one reading per container (one_shot); CPU % comes from it and the last one."""
+    from types import SimpleNamespace
+    readings = iter([(1_000, 10_000), (1_500, 12_000), (100, 14_000)])   # the third: restarted, counter back at 0
+    asked = []
+
+    def stats(**kw):
+        asked.append(kw)
+        total, system = next(readings)
+        return {"cpu_stats": {"cpu_usage": {"total_usage": total}, "system_cpu_usage": system, "online_cpus": 2},
+                "memory_stats": {"usage": 5_000, "stats": {"inactive_file": 1_000}}}
+    c = SimpleNamespace(name="aiostreams", stats=stats)
+    b = object.__new__(stack.Backend)
+    b._stats, b._cpuprev, b._netprev = {}, {}, {}
+    b._sample(c)
+    assert b._stats["aiostreams"] == {"mem": 4_000}   # no CPU figure from a first reading
+    b._sample(c)
+    assert b._stats["aiostreams"] == {"mem": 4_000, "cpu": 50.0}   # 500 of 2,000 on 2 CPUs
+    b._sample(c)
+    assert "cpu" not in b._stats["aiostreams"]
+    assert all(kw == {"stream": False, "one_shot": True} for kw in asked)

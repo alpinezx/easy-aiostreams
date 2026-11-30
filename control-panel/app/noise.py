@@ -73,9 +73,9 @@ RULES: tuple[Rule, ...] = (
          "The viewer's player or browser hung up mid-transfer (skip, seek, stop), or Caddy's write_idle cut a "
          "paused stream; players reconnect by themselves."),
     Rule("dashboard-cut", CADDY,
-         r'aborting with incomplete response.*"uri":"\/api\/v1\/dashboard\/[^"]*\/stream".*"error":"reading: unexpected EOF"',
-         A, "NOISE", "AIOStreams restarted under an open dashboard page."),
-    Rule("dashboard-reconnect", CADDY, r'dial tcp [0-9.]+:3000: connect: connection refused.*"uri":"\/api\/v1\/dashboard\/[^"]*\/stream"',
+         r'aborting with incomplete response.*"uri":"\/api\/v1\/dashboard\/[^"?]*\/stream[?"].*"error":"reading: unexpected EOF"',
+         A, "NOISE", "AIOStreams ended an open dashboard page's live feed (a restart, or the page reconnecting)."),
+    Rule("dashboard-reconnect", CADDY, r'dial tcp [0-9.]+:3000: connect: connection refused.*"uri":"\/api\/v1\/dashboard\/[^"?]*\/stream[?"]',
          A, "NOISE", "An open dashboard page reconnecting while AIOStreams starts."),
     Rule("caddy-stop-byeee", CADDY, r'exiting; byeee', A, "NOISE", "Caddy stopping for a restart."),
     Rule("caddy-stop-apps", CADDY, r'shutting down apps, then terminating', A, "NOISE", "Caddy stopping for a restart."),
@@ -122,7 +122,7 @@ RULES: tuple[Rule, ...] = (
          "The visitor's side gave up before the answer came (a reload, a closed tab, the panel restarting): both halves."),
     Rule("tunnel-cut-first-half", CF, r'ERR {2}error="unexpected EOF" .*originService=', A, "QUIET",
          "A cut connection's first half (cloudflared logs each failure twice); its Request failed line says what it was."),
-    Rule("tunnel-live-page-cut", CF, r'Request failed error="unexpected EOF" .*dest=https?:\/\/[^/ ]+\/api\/(logs\/[^ ]*|[^ ?]*\/stream) ',
+    Rule("tunnel-live-page-cut", CF, r'Request failed error="unexpected EOF" .*dest=https?:\/\/[^/ ]+\/api\/(logs\/[^ ]*|[^ ?]*\/stream(\?[^ ]*)?) ',
          A, "QUIET", "A restart cut a live page: any live /api/.../stream or the panel's own Logs."),
     Rule("aiometadata-cache-stats", AIOM, r'\[Cache-Health\] ℹ ', A, "QUIET",
          "Cache statistics logged at info level during scheduled warm-ups; \"Error Rate\" and \"Errors: 2\" are "

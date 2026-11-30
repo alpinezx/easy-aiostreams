@@ -297,6 +297,10 @@ class DemoBackend:
                     "text": "Scheduled reboot skipped. Not needed: no update was waiting for one."})
         return out
 
+    def update_notice(self) -> dict:
+        m = self.maintenance_info()
+        return {"updates": m["updates"], "proxies": m["proxies"]}
+
     def maintenance_info(self, force: bool = False) -> dict:
         return {"space": {"images": 149_000_000, "image_count": 2, "build": 503_100_000, "journal": 184_000_000},
                 "updates": {"available": True, "os": "Ubuntu 24.04", "count": 8, "security": 2, "phased": 3, "reboot": self.reboot_pending, "checked_at": time.time() - 3 * 3600,
