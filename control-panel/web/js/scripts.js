@@ -221,8 +221,8 @@ export function checkScripts(status) {
 }
 
 // The updates pill at the top of the Overview. It names everything waiting in short words ("1 security + 2 scripts";
-// the amber and the arrow already say update) and links straight to the first one's page. Order: security updates
-// (or a restart they need), a cloudflared near the end of Cloudflare's support, Caddy, cloudflared, scripts.
+// the amber and the arrow already say update) and links straight to the first one's page. Order: security updates,
+// a cloudflared near the end of Cloudflare's support, Caddy, cloudflared, scripts, then a restart on its own.
 // Only security updates count from System updates, or the pill would hardly ever go away.
 let maint = null, maintAsked = false;
 // The Maintenance page passes on what it loaded, so the pill follows an update without a reload
@@ -237,11 +237,9 @@ function upItems() {
   const branch = cmp && cmp.branch && cmp.branch !== "main" ? ` (${cmp.branch} branch)` : "";
   const items = [];
   const u = maint && maint.updates;
-  if (u && (u.security || u.reboot)) {
-    items.push({ short: u.security ? `${u.security} security` : "Restart needed",
-      title: "System updates", page: "maint",
-      line: [u.security ? `${u.security} for security, of ${u.count} waiting` : "", u.reboot ? "a restart is needed to finish" : ""].filter(Boolean).join("; ") + "." });
-  }
+  const sys = { title: "System updates", page: "maint",
+    line: [u && u.security ? `${u.security} for security, of ${u.count} waiting` : "", u && u.reboot ? "a restart is needed to finish" : ""].filter(Boolean).join("; ") + "." };
+  if (u && u.security) items.push({ ...sys, short: `${u.security} security` });
   const prox = ((maint && maint.proxies && maint.proxies.items) || []).filter((i) => i.newer);
   const row = (i) => ({ short: i.id === "caddy" ? "Caddy" : "Cloudflare", title: i.name, page: "maint",
     line: `${i.latest} is out; this server runs ${i.running}.` });
@@ -254,6 +252,8 @@ function upItems() {
   }
   if (n) items.push({ short: `${n} script${n === 1 ? "" : "s"}`, title: "Scripts", page: "scripts",
     line: `${n === 1 ? "A script" : `${n} scripts`} here ${n === 1 ? "differs" : "differ"} from GitHub's copy${branch}.` });
+  // A restart on its own goes last: the pill can't do it, and the scheduled reboot often will
+  if (u && u.reboot && !u.security) items.push({ ...sys, short: items.length ? "restart needed" : "Restart needed" });
   return items;
 }
 

@@ -133,6 +133,7 @@ class DemoBackend:
         self.removed_scripts: set[str] = set()
         self.wd_running = True
         self.reboot_pending = False   # Install updates "installs a kernel"; a reboot clears it
+        self.updates_installed = False   # Install updates empties the waiting list until the demo restarts
         self.restart = {"mode": "needed", "every": "weekly", "day": 7, "time": "04:30"}   # as the docs show it
         self.tz = "Europe/London"
         # UI_DEMO_NOALERTS=1: no Phone alerts, so Activity shows the panel's own restart and backup entries
@@ -302,9 +303,11 @@ class DemoBackend:
         return {"updates": m["updates"], "proxies": m["proxies"]}
 
     def maintenance_info(self, force: bool = False) -> dict:
+        done = self.updates_installed
         return {"space": {"images": 149_000_000, "image_count": 2, "build": 503_100_000, "journal": 184_000_000},
-                "updates": {"available": True, "os": "Ubuntu 24.04", "count": 8, "security": 2, "phased": 3, "reboot": self.reboot_pending, "checked_at": time.time() - 3 * 3600,
-                            "packages": DEMO_PACKAGES,
+                "updates": {"available": True, "os": "Ubuntu 24.04", "count": 0 if done else 8, "security": 0 if done else 2,
+                            "phased": 0 if done else 3, "reboot": self.reboot_pending, "checked_at": time.time() - 3 * 3600,
+                            "packages": [] if done else DEMO_PACKAGES,
                             "installed": {"at": time.time() - 5 * 86400, "auto": False, "count": 6, "packages": DEMO_PACKAGES[2:8]}},
                 "logs": {"limited": False, "pending": False, "size": 488_000},
                 "proxies": self.proxies_info(),
@@ -733,6 +736,7 @@ class DemoBackend:
                       "  A restart is needed to finish installing updates (sudo reboot, when it suits)."]:
                 say(l, 0.5)
             self.reboot_pending = True
+            self.updates_installed = True
         elif action.id == "aiomanager.signups_open":
             say("Recreating aiomanager with sign-ups open...", 0.8)
             self.signups_until = time.time() + 30 * 60

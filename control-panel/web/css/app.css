@@ -2924,7 +2924,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .maint-card > .fs-sys { margin-top: 0; }
   .maint-card > .fs-sys > .stat { border-top: 1px solid var(--line-soft); }
   .maint-card.mfold.folded > .cl-block:not(.cl-keep) { display: none; } .maint-card.mfold.folded > .cl-block { border-top: 0; padding-top: 12px; } }
-/* The Overview's updates pill (scripts.js pill) and its drawer */
+/* The Overview's updates pill (scripts.js pill) */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
 /* Phones: the pill always on its own line under the headline, starting under the lamp,
