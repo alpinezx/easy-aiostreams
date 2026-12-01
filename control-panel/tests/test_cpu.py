@@ -37,6 +37,28 @@ def test_a_recent_background_look_means_no_wait(monkeypatch):
     assert b._cpu_pct() == 25.0
 
 
+def test_a_look_under_a_second_old_uses_the_one_before(monkeypatch):
+    # Coming back to a tab just after the background look: measured over that instant alone,
+    # the panel answering the request was most of it and the figure read 90%
+    monkeypatch.setattr(stack, "_proc_stat_cpu", lines("cpu 180 0 20 1200 0 0 0 0"))
+    monkeypatch.setattr(stack.time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("waited")))
+    b = object.__new__(stack.Backend)
+    t = stack.time.monotonic()
+    b._cpu_back = (t - 2.1, 1000, 900)
+    b._cpu_prev = (t - 0.1, 1196, 1196)     # 4 ticks, all busy: 100% over that instant
+    assert b._cpu_pct() == 25.0
+    assert b._cpu_prev == (t - 0.1, 1196, 1196)   # too close to keep in place of it
+
+
+def test_looks_are_kept_a_second_apart():
+    b = object.__new__(stack.Backend)
+    b._keep_look((10.0, 1, 1))
+    b._keep_look((10.4, 2, 2))
+    assert (b._cpu_back, b._cpu_prev) == (None, (10.0, 1, 1))
+    b._keep_look((12.0, 3, 3))
+    assert (b._cpu_back, b._cpu_prev) == ((10.0, 1, 1), (12.0, 3, 3))
+
+
 def test_no_ticks_keeps_last_figure(monkeypatch):
     monkeypatch.setattr(stack, "_proc_stat_cpu", lines("cpu 0 0 0 0 0 0 0 0", "cpu 10 0 0 90 0 0 0 0",
                                                        "cpu 10 0 0 90 0 0 0 0"))

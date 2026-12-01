@@ -20,6 +20,16 @@ def container(name, running=True, health=None, restarting=False, restarts=0):
                                               "Config": {"Image": f"img/{name}:1"}})
 
 
+def fake_get(containers):
+    by_name = {c.name: c for c in containers}
+
+    def get(name):
+        if name not in by_name:
+            raise stack.docker.errors.NotFound("No such container")
+        return by_name[name]
+    return get
+
+
 def make_backend(tmp_path, monkeypatch, containers, compose=None, extra_files=()):
     root = tmp_path / "aiostreams"
     root.mkdir()
@@ -33,7 +43,7 @@ def make_backend(tmp_path, monkeypatch, containers, compose=None, extra_files=()
     monkeypatch.setattr(config, "INSTALL_DIR", root)
     b = stack.Backend.__new__(stack.Backend)
     b._stats, b._cert_cache = {}, {}
-    b._client = SimpleNamespace(containers=SimpleNamespace(list=lambda all=False: containers))
+    b._client = SimpleNamespace(containers=SimpleNamespace(get=fake_get(containers)))
     b._cert = lambda host: None
     b._systemd_active = lambda unit: True
     return b
@@ -86,10 +96,38 @@ def test_addon_down_is_degraded_not_down(tmp_path, monkeypatch):
 
 def test_docker_unreachable(tmp_path, monkeypatch):
     b = make_backend(tmp_path, monkeypatch, [])
-    def boom(all=False): raise RuntimeError("no socket")
-    b._client.containers.list = boom
+    def boom(name): raise RuntimeError("no socket")
+    b._client.containers.get = boom
     st = b.status()
     assert st["overall"] == "down" and st["headline"] == "Can't reach Docker"
+
+def test_containers_are_looked_up_by_name_not_listed():
+    """Docker's container list costs it about 40 times a lookup; only the panel's own are needed."""
+    asked = []
+    get = fake_get([container("caddy"), container("aiostreams")])
+    b = stack.Backend.__new__(stack.Backend)
+    b._client = SimpleNamespace(containers=SimpleNamespace(get=lambda n: asked.append(n) or get(n)))
+    assert [c.name for c in b._containers()] == ["caddy", "aiostreams"]
+    assert set(asked) == {cname for _, cname, *_ in [stack.PANEL, *stack.SERVICES]}
+
+
+def test_one_look_is_shared_and_missing_names_asked_about_less_often(monkeypatch):
+    asked = []
+    get = fake_get([container("caddy"), container("aiostreams")])
+    b = stack.Backend.__new__(stack.Backend)
+    b._client = SimpleNamespace(containers=SimpleNamespace(get=lambda n: asked.append(n) or get(n)))
+    clock = [1000.0]
+    monkeypatch.setattr(stack.time, "time", lambda: clock[0])
+    b._containers()
+    first = len(asked)
+    b._containers()                   # the status check and the figures loop a moment apart
+    assert len(asked) == first
+    clock[0] += 3
+    b._containers()
+    assert asked[first:] == ["caddy", "aiostreams"]   # the missing ones wait their turn
+    clock[0] += 10
+    b._containers()
+    assert len(asked) == first + 2 + first             # all asked about again
 
 
 def test_output_cleanup():

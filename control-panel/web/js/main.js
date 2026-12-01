@@ -22,8 +22,17 @@ let lastBusy = null;
 const quietJobs = new Set();   // jobs whose starter says its own toast when they finish
 let jobStarted = false;   // a job started since the last look: it may be over already
 let timer = null;
+let quickTries = 0;       // checks made sooner than usual to fill in missing figures (see tick)
 
 const VIEWS = ["overview", "logs", "net", "activity", "backups", "scripts", "vpn", "alerts", "addons", "maint"];
+// The pages that show each container's CPU, memory or network speed. From any other page, and
+// from a tab in the background, the status check says so (bg=1) and the server stops asking
+// Docker for those figures, which costs Docker more than the rest of the panel put together
+const FIGURES = new Set(["overview", "addons", "net"]);
+function statusUrl() {
+  const v = status ? view : location.hash.slice(1).split("/")[0] || "overview";   // before the first route()
+  return document.hidden || (VIEWS.includes(v) && !FIGURES.has(v)) ? "/api/status?bg=1" : "/api/status";
+}
 let vpnSetUp = false;     // the VPN page shows once setup-vpn-gluetun.sh has set the VPN up
 let alertsSetUp = false;  // and Phone alerts once setup-watchdog.sh has been set up
 let addonsIn = false;     // and Add-ons once any optional add-on is (those two included)
@@ -112,7 +121,7 @@ async function tick(first) {
     // boot() passes the first reading, asked for alongside /api/me; event listeners pass an Event
     // A tab in the background still checks in, but says so: the server then stops asking
     // Docker for every container's figures, which nobody can see from there
-    status = await (first instanceof Promise ? first : api(document.hidden ? "/api/status?bg=1" : "/api/status"));
+    status = await (first instanceof Promise ? first : api(statusUrl()));
     // Back after the panel restarted (a maintenance job restarts Docker): reload the page shown
     if (!$("#offline").hidden) { $("#offline").hidden = true; enter(); }
     document.title = `${status.headline} - Easy AIOStreams`;
@@ -169,7 +178,15 @@ async function tick(first) {
   } catch (e) {
     if (e.message !== "signed out" && !leaving) $("#offline").hidden = false;
   }
-  timer = setTimeout(tick, document.hidden ? 15000 : status && status.busy ? 1500 : 3000);
+  // Back on a page with the containers' figures and their CPU isn't in yet (the server takes its
+  // second reading a second after the first): ask again sooner rather than wait 3s
+  const waiting = !document.hidden && FIGURES.has(view) && !!status
+    && status.services.some((s) => s.state === "running" && s.cpu == null);
+  // Twice at most, so a container that never gives one can't keep it asking every 1.5s. Not a
+  // toggle: coming back to a page can bring two checks at once, which would switch it off again.
+  if (!waiting) quickTries = 0;
+  const quick = waiting && quickTries++ < 2;
+  timer = setTimeout(tick, document.hidden ? 15000 : (status && status.busy) || quick ? 1500 : 3000);
 }
 
 // Reloading or leaving cancels the status request in flight, which reads as the server being out of
@@ -183,7 +200,7 @@ window.addEventListener("beforeunload", () => {
 window.addEventListener("pageshow", () => { leaving = false; });
 
 async function boot() {
-  const firstStatus = api("/api/status");
+  const firstStatus = api(statusUrl());
   firstStatus.catch(() => {});     // tick() reports a failure; this only stops an unhandled rejection
   const me = await api("/api/me");
   // One login, so the name isn't shown; it's on Sign out's tooltip.
@@ -199,7 +216,12 @@ async function boot() {
     await api("/api/logout", { method: "POST" }).catch(() => {});
     location.href = "/login";
   });
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => {
+    const was = view;
+    route();
+    // Onto a page with the containers' figures: ask now, so they start coming without waiting a turn
+    if (!FIGURES.has(was) && FIGURES.has(view)) tick();
+  });
   window.addEventListener("job-started", (e) => { if (e.detail && e.detail.quiet) quietJobs.add(e.detail.quiet); jobStarted = true; tick(); });
   window.addEventListener("job-finished", tick);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });

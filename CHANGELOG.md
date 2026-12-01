@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 1 December 2026
+
+- **Fixed:** The server CPU figure no longer jumps to 90-100% for a moment on login or when coming back to the panel's tab, and an open panel costs Docker about a fifth of the work: containers are looked up by name instead of listed, and their figures are gathered only on the pages that show them, coming back about 2 seconds after the page. (Panel 1.72.5)
+
 ## 30 November 2026
 
 - **Docs:** Control panel screenshots in the README and the basic and advanced guides retaken for panel 1.72.4. ([#245](https://github.com/alpinezx/easy-aiostreams/pull/245))

@@ -413,6 +413,7 @@ class Backend:
         self._netprev: dict[str, tuple[float, int, int]] = {}   # each container's last byte counts, for its speed
         self._cpuprev: dict[str, tuple[int, int]] = {}   # each container's last CPU and system counters, for its CPU %
         self._last_view = 0.0          # when /api/status was last asked for
+        self._wake = threading.Event()  # set by seen(): wakes _stats_loop at once when somebody's back
         self._cert_cache: dict = {}
         threading.Thread(target=self._stats_loop, daemon=True).start()
         threading.Thread(target=self._caddy_net_loop, daemon=True).start()
@@ -489,21 +490,59 @@ class Backend:
         # second later, which halves its work. CPU % comes from this reading and the last.
         # Asked all at once, fresh figures about every 3s, however many containers there are.
         pool = ThreadPoolExecutor(max_workers=8)
+        quick = False
         while True:
             if time.time() - self._last_view > 45:
                 self._stats = {}
                 self._cpuprev = {}
                 try:
-                    self._cpu_prev = self._cpu_read()     # so the next visitor's CPU figure needn't wait
+                    self._keep_look(self._cpu_read())     # so the next visitor's CPU figure needn't wait
                 except Exception:
                     pass
-                time.sleep(2)
+                self._wake.wait(2)
+                self._wake.clear()
                 continue
+            running = []
             try:
-                list(pool.map(self._sample, self.client.containers.list()))
+                running = [c for c in self._containers() if c.status == "running"]
+                list(pool.map(self._sample, running))
             except Exception:
                 pass
-            time.sleep(3)
+            # A container's first reading has no CPU % yet: take the second a second later, not
+            # three, so the figures are back about a second after the page is. Once only, so a
+            # container that never gives one can't keep the loop at every second.
+            quick = not quick and any("cpu" not in self._stats.get(c.name, {}) for c in running)
+            time.sleep(1 if quick else 3)
+
+    CONTAINERS_FRESH = 2.5     # seconds one look at the containers is reused
+    MISSING_AGAIN = 10         # seconds before a container that wasn't there is asked about again
+
+    def _containers(self) -> list:
+        """The panel's own containers that exist, stopped ones too, with all their details
+        (docker-py Container objects). Each is looked up by name: Docker's container list costs
+        it about 40 times a lookup's CPU (measured on a real VPS), and the status check runs
+        every few seconds while the panel is open. Others' containers are never shown.
+        The status check and _stats_loop share one look (CONTAINERS_FRESH), and a name that
+        wasn't found is asked about again only every MISSING_AGAIN seconds: each miss still
+        costs the panel itself as much as a find."""
+        now = time.time()
+        got = getattr(self, "_ctr_look", None)
+        if got and 0 <= now - got[0] < self.CONTAINERS_FRESH:
+            return got[1]
+        missing = getattr(self, "_ctr_missing", (0.0, set()))
+        recheck = not 0 <= now - missing[0] < self.MISSING_AGAIN
+        out, gone = [], set()
+        for _, cname, *_ in [PANEL, *SERVICES]:
+            if cname in missing[1] and not recheck:
+                gone.add(cname)
+                continue
+            try:
+                out.append(self.client.containers.get(cname))
+            except docker.errors.NotFound:      # not installed
+                gone.add(cname)
+        self._ctr_missing = (now if recheck else missing[0], gone)
+        self._ctr_look = (now, out)
+        return out
 
     def _sample(self, c):
         """One container's CPU, memory and network speed, into _stats. CPU % needs the
@@ -864,6 +903,7 @@ class Backend:
     def seen(self) -> None:
         """Somebody has the panel in front of them: keep the containers' figures coming."""
         self._last_view = time.time()
+        self._wake.set()
 
     def status(self) -> dict:
         compose = _read(self.p("docker-compose.yml"))
@@ -877,7 +917,7 @@ class Backend:
         domain = m.group(1).strip("/") if m else None
 
         try:
-            by_name = {c.name: c for c in self.client.containers.list(all=True)}
+            by_name = {c.name: c for c in self._containers()}
             docker_ok = True
         except Exception:
             by_name, docker_ok = {}, False
@@ -1122,9 +1162,15 @@ class Backend:
         """How busy all the CPUs were since the last look, worked out as AIOStreams' own
         dashboard does, so the two agree. While nobody has the panel open, _stats_loop
         keeps a recent look, so the first status reading doesn't wait; without one (or
-        one too close to tell anything) it measures a quarter of a second instead."""
+        one too close to tell anything) it measures a quarter of a second instead.
+        A look under a second old (the background one, or another tab's reading) would make
+        the figure cover only the instant this request is being answered, when the panel is
+        busy with it: a tab coming back read 90% while the server was at 15%. The look
+        before it is used then."""
         now = self._cpu_read()
-        prev = getattr(self, "_cpu_prev", None)
+        prev, back = getattr(self, "_cpu_prev", None), getattr(self, "_cpu_back", None)
+        if prev and now[0] - prev[0] < 1 and back and now[0] - back[0] <= 60:
+            prev = back
         gap = now[0] - prev[0] if prev else None
         if gap is None or gap > 60 or (gap < 0.1 and getattr(self, "_cpu_last", None) is None):
             time.sleep(0.25)
@@ -1132,9 +1178,15 @@ class Backend:
         total, idle = now[1] - prev[1], now[2] - prev[2]
         if total <= 0:                  # two looks within one tick: keep the last figure
             return getattr(self, "_cpu_last", None)
-        self._cpu_prev = now
+        self._keep_look(now)
         self._cpu_last = round(100 * (total - idle) / total, 1)
         return self._cpu_last
+
+    def _keep_look(self, look) -> None:
+        """Keep a CPU look and the one before it, at least a second apart (see _cpu_pct)."""
+        prev = getattr(self, "_cpu_prev", None)
+        if prev is None or look[0] - prev[0] >= 1:
+            self._cpu_back, self._cpu_prev = prev, look
 
     @staticmethod
     def _cpu_read() -> tuple[float, int, int]:
