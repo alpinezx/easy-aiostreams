@@ -214,10 +214,13 @@ async def status(bg: bool = False, user: str = Depends(current_user)):
         backend.seen()
     now = time.time()
     # While a panel action runs, and on the look after it ends, containers that weren't there are
-    # asked about every time: one the action created (VPN on, an add-on started) shows at once
+    # asked about every time: one the action created (VPN on, an add-on started) shows at once.
+    # The shared copy is kept while it runs (polls come every 1.5s from each tab) and dropped once
+    # when it ends, so the page's look right after shows what the action left.
     busy = jobs.current_id()
     if busy or _was_busy:
         backend.recheck_containers()
+    if _was_busy and not busy:
         _status_cache = None
     _was_busy = busy
     if _status_cache is None or now - _status_cache[0] > 1:

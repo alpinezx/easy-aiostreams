@@ -517,11 +517,15 @@ class Backend:
     CONTAINERS_FRESH = 2.5     # seconds one look at the containers is reused
     MISSING_AGAIN = 10         # seconds before a container that wasn't there is asked about again
 
+    _ctr_lock = threading.Lock()   # the status check and _stats_loop look from two threads
+
     def recheck_containers(self) -> None:
         """Look at the containers afresh next time, missing ones too (a panel action may have
-        created one): see _containers."""
-        self._ctr_look = None
-        self._ctr_missing = (0.0, set())
+        created one): see _containers. Waits for a look in progress, so one begun before the
+        action created its container can't be stored over this."""
+        with self._ctr_lock:
+            self._ctr_look = None
+            self._ctr_missing = (0.0, set())
 
     def _containers(self) -> list:
         """The panel's own containers that exist, stopped ones too, with all their details
@@ -531,6 +535,10 @@ class Backend:
         The status check and _stats_loop share one look (CONTAINERS_FRESH), and a name that
         wasn't found is asked about again only every MISSING_AGAIN seconds: each miss still
         costs the panel itself as much as a find."""
+        with self._ctr_lock:
+            return self._containers_look()
+
+    def _containers_look(self) -> list:
         now = time.time()
         got = getattr(self, "_ctr_look", None)
         if got and 0 <= now - got[0] < self.CONTAINERS_FRESH:
@@ -1178,9 +1186,16 @@ class Backend:
         if prev and now[0] - prev[0] < 1 and back and now[0] - back[0] <= 60:
             prev = back
         gap = now[0] - prev[0] if prev else None
-        if gap is None or gap > 60 or (gap < 0.1 and getattr(self, "_cpu_last", None) is None):
+        # Still under a second with no older look to use (the panel has only just started):
+        # keep the last figure rather than one over that instant
+        if gap is not None and gap < 1 and getattr(self, "_cpu_last", None) is not None:
+            return self._cpu_last
+        if gap is None or gap > 60:
             time.sleep(0.25)
             prev, now = now, self._cpu_read()
+        elif gap < 1:                   # the very first figure: wait out the rest of a second
+            time.sleep(1 - gap)
+            now = self._cpu_read()
         total, idle = now[1] - prev[1], now[2] - prev[2]
         if total <= 0:                  # two looks within one tick: keep the last figure
             return getattr(self, "_cpu_last", None)
