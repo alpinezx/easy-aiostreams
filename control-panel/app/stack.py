@@ -517,6 +517,12 @@ class Backend:
     CONTAINERS_FRESH = 2.5     # seconds one look at the containers is reused
     MISSING_AGAIN = 10         # seconds before a container that wasn't there is asked about again
 
+    def recheck_containers(self) -> None:
+        """Look at the containers afresh next time, missing ones too (a panel action may have
+        created one): see _containers."""
+        self._ctr_look = None
+        self._ctr_missing = (0.0, set())
+
     def _containers(self) -> list:
         """The panel's own containers that exist, stopped ones too, with all their details
         (docker-py Container objects). Each is looked up by name: Docker's container list costs

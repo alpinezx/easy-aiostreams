@@ -130,6 +130,20 @@ def test_one_look_is_shared_and_missing_names_asked_about_less_often(monkeypatch
     assert len(asked) == first + 2 + first             # all asked about again
 
 
+def test_after_a_panel_action_missing_containers_are_asked_about_at_once(monkeypatch):
+    present = [container("caddy")]
+    b = stack.Backend.__new__(stack.Backend)
+    b._client = SimpleNamespace(containers=SimpleNamespace(get=lambda n: fake_get(present)(n)))
+    clock = [1000.0]
+    monkeypatch.setattr(stack.time, "time", lambda: clock[0])
+    assert [c.name for c in b._containers()] == ["caddy"]
+    present.append(container("gluetun"))          # the VPN switched on
+    clock[0] += 3
+    assert [c.name for c in b._containers()] == ["caddy"]   # would wait for MISSING_AGAIN
+    b.recheck_containers()
+    assert [c.name for c in b._containers()] == ["caddy", "gluetun"]
+
+
 def test_output_cleanup():
     c = stack.clean_line
     assert c("\x1b[1;34m==>\x1b[0m Stopping") == "==> Stopping"
