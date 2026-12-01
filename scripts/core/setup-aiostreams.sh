@@ -1328,7 +1328,7 @@ case "${1:-}" in
         exit 0
         ;;
     # Maintenance's commands: the control panel runs these (older panels too)
-    free-space|system-updates|log-limits|restart-schedule|scheduled-restart|auto-updates|scheduled-auto-update)
+    free-space|system-updates|check-updates|log-limits|restart-schedule|scheduled-restart|auto-updates|scheduled-auto-update)
         script=$(maint_script) || exit 1
         exec bash "$script" "$@"
         ;;

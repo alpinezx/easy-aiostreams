@@ -5,6 +5,7 @@
 #   sudo bash /opt/aiostreams/setup-maintenance.sh                   menu
 #   sudo bash /opt/aiostreams/setup-maintenance.sh free-space        old images, build leftovers, logs
 #   sudo bash /opt/aiostreams/setup-maintenance.sh system-updates    install the system's updates
+#   sudo bash /opt/aiostreams/setup-maintenance.sh check-updates     refresh the package lists only (apt update)
 #   sudo bash /opt/aiostreams/setup-maintenance.sh log-limits        cap each container's log at 10 MB
 #   sudo bash /opt/aiostreams/setup-maintenance.sh restart-schedule  the scheduled reboot, and to set it:
 #   ... restart-schedule off | needed|always daily HH:MM | needed|always weekly <1-7> HH:MM
@@ -151,6 +152,18 @@ do_system_updates() {
     else
         echo "Done. No restart needed."
     fi
+}
+
+# Refreshes the package lists, as "apt update" over SSH would, so waiting updates show
+# without waiting for apt's own daily refresh. Installs nothing. The lists folder's time is
+# set afterwards: on Debian that's what says when the lists were last checked (Ubuntu also
+# keeps a stamp file, which apt updates itself).
+do_check_updates() {
+    command -v apt-get >/dev/null 2>&1 || error "This server doesn't use apt, so this can't check it."
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -q -o DPkg::Lock::Timeout=60 update || error "Couldn't refresh the package lists. Try again in a few minutes."
+    touch /var/lib/apt/lists 2>/dev/null || true
+    echo "Done."
 }
 
 # Caps each container's log at 10 MB (3 files) through Docker's own settings
@@ -690,6 +703,7 @@ do_scheduled_auto_update() {
 case "${1:-}" in
     free-space) do_free_space ;;
     system-updates) do_system_updates ;;
+    check-updates) do_check_updates ;;
     log-limits) do_log_limits ;;
     restart-schedule)
         shift
@@ -710,6 +724,6 @@ case "${1:-}" in
         ;;
     scheduled-auto-update) do_scheduled_auto_update || exit 1 ;;
     "") maintenance_menu ;;
-    *) error "Unknown command '$1'. Use: free-space, system-updates, log-limits, restart-schedule or auto-updates, or nothing for the menu." ;;
+    *) error "Unknown command '$1'. Use: free-space, system-updates, check-updates, log-limits, restart-schedule or auto-updates, or nothing for the menu." ;;
 esac
 exit 0

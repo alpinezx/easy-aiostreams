@@ -1251,9 +1251,38 @@ def test_maintenance_restart_needed_is_never_from_the_cache():
     from types import SimpleNamespace
     from app import stack
     ns = SimpleNamespace(_maint_cache=(time.time(), {"updates": {"available": True, "count": 0, "reboot": False}}),
-                         _maint_last=lambda: None, reboot_needed=lambda: True, proxies_info=lambda: None)
+                         _maint_last=lambda: None, reboot_needed=lambda: True, proxies_info=lambda: None,
+                         can_check_updates=lambda: True)
     assert stack.Backend.maintenance_info(ns)["updates"]["reboot"] is True
     assert ns._maint_cache[1]["updates"]["reboot"] is False      # the cached copy is left alone
+
+
+def test_check_now_refreshes_apt_only_when_it_can(monkeypatch):
+    """System updates' Check now: refused with an older setup-maintenance.sh or while a maintenance
+    job runs; otherwise runs check-updates, then works apt's answer out afresh and keeps it."""
+    import time
+    import pytest
+    from types import SimpleNamespace
+    from app import stack
+    ran = []
+    ns = SimpleNamespace(home="/root", _maint_cache=(time.time(), {"updates": {"count": 0}, "space": {}}),
+                         can_check_updates=lambda: False, _maint_running=lambda: False,
+                         _maint_updates_cached=lambda force=False: ran.append(force) or {"count": 3})
+    with pytest.raises(ValueError, match="Scripts tab"):
+        stack.Backend.check_updates(ns)
+    ns.can_check_updates, ns._maint_running = (lambda: True), (lambda: True)
+    with pytest.raises(ValueError, match="maintenance job"):
+        stack.Backend.check_updates(ns)
+    ns._maint_running = lambda: False
+    calls = []
+    monkeypatch.setattr(stack.subprocess, "run", lambda cmd, **k: calls.append(cmd) or SimpleNamespace(returncode=0, stdout="Done.\n", stderr=""))
+    assert stack.Backend.check_updates(ns) == {"count": 3}
+    assert calls[0][-1] == "check-updates" and ran == [True]
+    assert ns._maint_cache[1]["updates"] == {"count": 3} and "space" in ns._maint_cache[1]
+    monkeypatch.setattr(stack.subprocess, "run", lambda cmd, **k: SimpleNamespace(
+        returncode=1, stdout="\x1b[1;31mXX \x1b[0m Couldn't refresh the package lists. Try again in a few minutes.\n", stderr=""))
+    with pytest.raises(ValueError, match="^Couldn't refresh the package lists"):
+        stack.Backend.check_updates(ns)
 
 
 def test_the_updates_check_is_kept_until_apt_changes():

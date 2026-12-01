@@ -1309,12 +1309,13 @@ class Backend:
             updates = hit["updates"]
             if updates.get("available"):
                 updates = {**updates, "reboot": self.reboot_needed()}
-            return {**hit, "updates": updates, "last": self._maint_last(), "proxies": self.proxies_info()}
+            return {**hit, "updates": updates, "last": self._maint_last(), "proxies": self.proxies_info(),
+                    "can_check": self.can_check_updates()}
         info = {"space": self._maint_space(), "updates": self._maint_updates_cached(force), "logs": self._maint_logs(),
                 "checked_at": now}
         self._maint_cache = (now, info)
         # Its own 3-hour cache (releases.py); Check now on the card asks again
-        return {**info, "last": self._maint_last(), "proxies": self.proxies_info()}
+        return {**info, "last": self._maint_last(), "proxies": self.proxies_info(), "can_check": self.can_check_updates()}
 
     def update_notice(self) -> dict:
         """The Overview's update pill: system updates and proxy releases only. Leaves out
@@ -1385,6 +1386,32 @@ class Backend:
             return {**hit, "reboot": self.reboot_needed()} if hit.get("available") else hit
         updates = self._maint_updates()
         self._upd_cache = (mark, time.time(), updates)
+        return updates
+
+    def can_check_updates(self) -> bool:
+        return "check-updates)" in _read(self.p("setup-maintenance.sh"))
+
+    def check_updates(self) -> dict:
+        """System updates' Check now: setup-maintenance.sh check-updates (apt update), only when
+        pressed. Then apt's answer is worked out once, as when its lists change by themselves."""
+        if not self.can_check_updates():
+            raise ValueError("This server's setup-maintenance.sh is from before Check now. Update it on the Scripts tab.")
+        if self._maint_running():
+            raise ValueError("A maintenance job is running. Check again when it finishes.")
+        cmd = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--", "env", "-i",
+               f"HOME={self.home}", f"PATH={HOST_PATH}", "TERM=dumb", "LANG=C.UTF-8",
+               "bash", str(config.INSTALL_DIR / "setup-maintenance.sh"), "check-updates"]
+        try:
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=150)
+        except subprocess.TimeoutExpired:
+            raise ValueError("apt took too long to answer. Try again in a few minutes.")
+        if r.returncode != 0:
+            why = [ANSI.sub("", l).replace("XX", "", 1).strip() for l in (r.stdout + r.stderr).splitlines() if "XX" in l]
+            raise ValueError(why[-1] if why else "Couldn't refresh the package lists.")
+        updates = self._maint_updates_cached(force=True)
+        at, hit = self._maint_cache
+        if hit:
+            self._maint_cache = (at, {**hit, "updates": updates})
         return updates
 
     def _maint_updates(self) -> dict:
