@@ -374,7 +374,7 @@ async function updateScript(x, cmd) {
     const r = await api(`/api/scripts/${encodeURIComponent(x.id)}/update`, { method: "POST" });
     toast(`Updated ${r.updated.join(" and ")}.` + (r.note ? ` ${r.note}` : ""), false);
     await loadCompare(false);
-    show(await api("/api/status"));
+    show(await api("/api/status?bg=1"));
   } catch (e) { toast(e.message || "Couldn't update it.", true); }
 }
 
@@ -385,7 +385,7 @@ async function removeScript(x) {
   try {
     await api(`/api/scripts/${encodeURIComponent(x.id)}/remove`, { method: "POST" });
     toast(`Removed ${x.file}.`);
-    show(await api("/api/status"));
+    show(await api("/api/status?bg=1"));
   } catch (e) { toast(e.message || "Couldn't remove it.", true); }
 }
 
