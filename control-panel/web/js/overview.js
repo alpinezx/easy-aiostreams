@@ -1026,13 +1026,14 @@ function side(st) {
   const failed = /^FAIL/.test(chk.result) && !settling;
   const wd = h("section", { class: "panel wd" + (wdFolded ? " folded" : "") }, h("div", { class: "card-head" },
     h("h3", {}, foldTitle("alerts", "Phone alerts")),
-    wdFolded ? foldSum([[w.running ? "Running" : "Stopped", w.running ? "ok" : "warn"],
+    // Stopped is someone's choice, not a fault: plain, as on the Add-ons and Phone alerts pages
+    wdFolded ? foldSum([[w.running ? "Running" : "Stopped", w.running ? "ok" : ""],
       [w.running ? (settling ? "Looks fine now" : failed ? "Last check failed" : nowOk ? "All passed" : "") : "", failed ? "warn" : settling ? "" : "ok"],
-      [w.running && chk.at ? `Checked ${ago(chk.at)}` : ""]]) : null,
+      [w.running && chk.at ? `Checked ${ago(chk.at)}` : "", "wd-chk"]]) : null,
     iconize(h("a", { href: "#alerts", class: "dim card-link card-detail", text: "Details" }))));
   if (wdFolded) { el.append(wd); return; }
   wd.append(h("div", { class: "stat-grid" },
-    stat("Watchdog", w.running ? "Running" : "Stopped", w.running ? "Checks every 2 min" : "No checks running", w.running ? "ok" : "warn"),
+    stat("Watchdog", w.running ? "Running" : "Stopped", w.running ? "Checks every 2 min" : "No checks running", w.running ? "ok" : ""),
     stat("Last check", chk.at ? Ago(chk.at) : chk.starting ? "Running now" : "None yet", chk.at ? new Date(chk.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""),
     stat("Result", !w.running ? "Stopped" : settling ? "Looks fine now" : failed ? "Failed" : nowOk ? "All passed" : "—",
       settling ? "The last check failed. The next one should confirm it's passing."

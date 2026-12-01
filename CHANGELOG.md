@@ -4,7 +4,9 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 1 December 2026
 
-- The Overview's updates pill now names everything waiting in short words, such as "2 security + Caddy + 1 script", and a tap goes straight to the page for the first one instead of opening a drawer. A restart waiting on its own now comes after the other updates, and on a phone a long pill wraps between its parts. (Panel 1.72.7)
+- System updates on the Maintenance page has a Check now button that refreshes the package lists, as apt update would, so waiting updates show without waiting for the system's own daily check. It installs nothing and runs only when pressed. It appears once setup-maintenance.sh is updated on the Scripts tab. (Panel 1.73.0)
+- On a phone, the folded Phone alerts card always puts Checked on a line of its own, and each Services row's Stop and Restart sit on the service's name line. Phone alerts that are stopped now say Stopped in plain grey rather than amber, as stopping them is a choice, not a fault. (Panel 1.73.0)
+- The Overview's updates pill now names everything waiting in short words, such as "2 security + Caddy + 1 script", and a tap goes straight to the page for the first one instead of opening a drawer. A restart waiting on its own now comes after the other updates, and on a phone a long pill wraps between its parts. (Panel 1.73.0)
 - **Fixed:** A container that a panel action creates, such as the VPN's when it's switched on, now shows on the Overview at once instead of up to 10 seconds later. (Panel 1.72.6, [#247](https://github.com/alpinezx/easy-aiostreams/pull/247))
 - **Fixed:** The server CPU figure no longer jumps to 90-100% for a moment on login or when coming back to the panel's tab, and an open panel costs Docker about a fifth of the work: containers are looked up by name instead of listed, and their figures are gathered only on the pages that show them, coming back about 2 seconds after the page. (Panel 1.72.5, [#246](https://github.com/alpinezx/easy-aiostreams/pull/246))
 

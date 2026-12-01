@@ -433,6 +433,17 @@ async def maintenance(force: bool = False, user: str = Depends(current_user)):
     return await asyncio.to_thread(backend.maintenance_info, force)
 
 
+@app.post("/api/maintenance/check-updates")
+async def check_updates(request: Request, user: str = Depends(current_user)):
+    """System updates' Check now: refreshes the package lists (apt update), then says what's waiting."""
+    try:
+        got = await asyncio.to_thread(backend.check_updates)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit.log(f"package lists refreshed by {user} from {client_ip(request)}")
+    return got
+
+
 @app.get("/api/update-notice")
 async def update_notice(user: str = Depends(current_user)):
     """The Overview's update pill: system updates and proxy releases, without the disk count."""

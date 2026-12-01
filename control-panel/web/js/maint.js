@@ -121,6 +121,7 @@ function updates(m) {
         title: "Which packages are waiting, and their versions", onclick: () => openUpdates(u) })),
     // A computer's What's waiting: after List updates in the foot, rather than heading the preview rows
     desk && waitingNow ? listOpen("What's waiting", "The waiting updates, in full", () => openUpdates(u)) : null,
+    desk ? checkBtn(m) : null,
   ];
   // A computer: the plain buttons from the card's left edge, Reboot server (when needed) then Install updates at the right.
   // The last install's line moves up beside the first row of the preview. A phone keeps its foot as it was.
@@ -135,12 +136,47 @@ function updates(m) {
     c.classList.add("upd-split");
     c.querySelector(".maint-foot > .maint-list").classList.add("maint-first");   // its icon starts on the card's text line
   }
-  c.insertBefore(updPeek(u, pk, j), c.querySelector(".card-foot"));
+  c.insertBefore(updPeek(u, pk, j, desk ? null : checkBtn(m, true)), c.querySelector(".card-foot"));
   // a failed install is seen without opening anything
   const failLine = j && !j.running && j.code !== 0
     ? c.querySelector(".maint-foot > .dim:not(:empty)") || c.querySelector(".upd-peek-last") || c.querySelector(".upd-peek-head") : null;
   if (failLine) failLine.classList.add("warn");
   return c;
+}
+
+// Check now: apt update on the server, only when pressed (apt refreshes its lists by itself about once a day,
+// later when the server was off). Hidden until the server's setup-maintenance.sh has the command.
+let checking = false;
+// A computer: in the card's foot. A phone: at the right of What's waiting (or Show last update), drawn like it.
+function checkBtn(m, phone) {
+  if (!m.can_check) return null;
+  const word = checking ? "Checking…" : "Check now";
+  const title = "Ask for the newest package lists, as apt update would. Nothing is installed.";
+  let b;
+  if (phone) {
+    const ic = h("span", { class: "upd-tog-ic", "aria-hidden": "true" });
+    ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'
+      + '<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
+    b = h("button", { class: "upd-tog upd-check", type: "button", title, disabled: checking, onclick: checkNow }, ic, word);
+  } else {
+    b = h("button", { class: "btn small maint-list", type: "button", text: word, title, disabled: checking, onclick: checkNow });
+  }
+  const busy = !!(status && status.busy) || !!(m.last && m.last.running);
+  return busy && !checking ? greyed(b, "A job is running. Check again when it finishes.") : b;
+}
+async function checkNow() {
+  if (checking) return;
+  checking = true;
+  // Redrawn only when no schedule or time zone is being edited (a forced redraw would throw that away);
+  // otherwise the card catches up when the edit is saved or the page next refreshes
+  if (!editing) render(true);
+  try {
+    const u = await api("/api/maintenance/check-updates", { method: "POST" });
+    if (last) { last.updates = u; setMaint(last); }
+    toast(u.count ? `${u.count} update${u.count === 1 ? "" : "s"} waiting.` : "Up to date.");
+  } catch (e) { toast(e.message || "Couldn't check.", true); }
+  checking = false;
+  if (!editing) render(true);
 }
 
 // The card's spare room on a desktop (a phone's card is long enough already, so it only gets the drawer's line): the first few waiting
@@ -175,13 +211,15 @@ function listOpen(label, title, onclick) {
   ic.innerHTML = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/></svg>';
   return h("button", { class: "btn small maint-list btn-i", type: "button", title, onclick }, ic.firstChild, h("span", { text: label }));
 }
-function updPeek(u, pk, j) {
+function updPeek(u, pk, j, chk) {
   const now = pk.filter((p) => !p.phased);
+  // A phone's Check now at the right of the line that opens the drawer
+  const pair = (open) => (chk ? h("div", { class: "upd-pair" }, open, chk) : open);
   if (now.length) {
     const hidden = Math.max(0, now.length - PEEK);
     const bits = [hidden ? `${hidden} more waiting` : "", u.phased ? `${u.phased} phasing in` : ""].filter(Boolean).join(", ");
     const open = () => openUpdates(u);
-    if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, peekOpen("What's waiting", open));
+    if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, pair(peekOpen("What's waiting", open)));
     // What's waiting itself is in the card's foot; the last install's line sits at the right of the first row
     const grid = peekRows(now);
     if (j) {
@@ -195,13 +233,16 @@ function updPeek(u, pk, j) {
   }
   const done = u.installed;
   const phasing = u.phased ? ` ${u.phased} more ${u.phased === 1 ? "is" : "are"} phasing in.` : "";
-  if (!done || !done.packages.length) return h("div", { class: "upd-peek empty" }, h("p", { class: "dim", text: `Nothing waiting.${phasing}` }));
+  if (!done || !done.packages.length) {
+    if (chk) return h("div", { class: "upd-peek upd-peek-row" }, pair(h("span", {})));
+    return h("div", { class: "upd-peek empty" }, h("p", { class: "dim", text: `Nothing waiting.${phasing}` }));
+  }
   const more = done.count - PEEK;
   const when = `${done.at ? ` ${ago(done.at)}` : ""}${done.auto ? ", by Ubuntu's automatic updates" : ""}`;
   const open = () => openUpdates(u, true);
   // The heading says how the last install ended; the button that opens it is under it on a phone, in the card's foot on a computer
   const head = j ? lastLine(j) : `Last update${when}`;
-  if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, h("p", { class: "upd-peek-head" }, head), peekOpen("Show last update", open));
+  if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, h("p", { class: "upd-peek-head" }, head), pair(peekOpen("Show last update", open)));
   return h("div", { class: "upd-peek" },
     h("p", { class: "upd-peek-head" }, head, phasing ? h("span", { class: "dim", text: phasing }) : null),
     peekRows(done.packages),

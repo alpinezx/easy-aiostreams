@@ -2246,7 +2246,14 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .upd-peek.empty { display: none; }
   .upd-peek-row { padding: 10px 0 2px; }
   .upd-tog { font-size: .82rem; }   /* Show output and List updates are this size on a phone */
+  /* Check now at the right of What's waiting, ending on the card's text line */
+  .upd-pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 }
+.upd-tog:disabled { opacity: .6; cursor: default; text-decoration: none; }
+/* Round icons read larger than square ones, so drawn smaller than the list icon beside it (16px); 14px rather than
+   the usual 12px, as What's waiting's wide list opposite it reads large */
+.upd-check .upd-tog-ic svg { width: 14px; height: 14px; margin-left: 1px; stroke-width: 2.3; }
+/* (2.3 at 14px draws about the same 1.33px line as the 16px icons beside it; 2 looked thin and broken) */
 @media (max-width: 720px) {
   /* Room for a thumb on each */
   .hero-btns .btn.small { padding: 8px 10px; }
@@ -2345,6 +2352,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .item.bk.locked .btn[aria-pressed="true"] > svg.bi { stroke: var(--accent); }
 /* Show output's and List updates' icons the size of What's waiting's (the same list icon just above them) */
 #view-maint .btn.maint-list > svg.bi { width: 16px; height: 16px; }
+/* Check now's round arrows drawn smaller beside the list icons, as on a phone (14px, a thicker line so it isn't spindly) */
+#view-maint .btn.maint-list > svg.bi.round { width: 14px; height: 14px; margin: 0 1px; stroke-width: 2.3; }
 .btn.rs-wide.btn-i { display: flex; justify-content: center; align-items: center; }
 .btn.rs-wide.btn-i[hidden] { display: none; }
 /* Quiet buttons with words (a drawer's Done and Back, Reset, Clear history): the same soft fill, no outline.
@@ -2374,8 +2383,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   #rows .row:not(.row-head) > :nth-child(2) { grid-column: 1; grid-row: 2; align-self: start; }
   #rows .row:not(.row-head) .state-word { display: block; font-size: .84rem; font-variant-numeric: tabular-nums; }
   #rows .row:not(.row-head) .state-word[data-s="running"], #rows .row:not(.row-head) .state-word[data-s="off"] { color: var(--faint); }
-  /* bottom margin -4px, not the padding's -8px: the icons' ink ends on the Up line's baseline (measured) */
-  #rows .row .acts { grid-column: 2; grid-row: 1 / span 2; align-self: end; gap: 4px; margin: 0 -8px -4px 0; }
+  /* the buttons on the name's line, centred on it (that grid row also holds CPU and Mem, so from its top) */
+  #rows .row .acts { grid-column: 2; grid-row: 1; align-self: start; gap: 4px; margin: -5px -8px 0 0; }
   #rows .row .acts .btn.btn-i { width: auto; height: auto; min-height: 0; padding: 8px; gap: 0; font-size: 0;
     background: none; border: 0; box-shadow: none; color: var(--dim); }
   #rows .row .acts .btn.btn-i:hover:not(:disabled, [aria-disabled="true"]) { background: none; color: var(--text); }
@@ -2469,6 +2478,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .gl-sum { display: inline-flex; align-items: center; gap: 12px; }
 .gl-name { color: var(--text); }   /* the name in white, its version grey */
 @media (max-width: 720px) { .fold-sum li:has(> .gl-sum) { flex-basis: 100%; } }
+/* Phone alerts folded on a phone: Checked always on its own line, so the card never jumps between one and two lines */
+@media (max-width: 720px) { .fold-sum li.wd-chk { flex-basis: 100%; } }
 /* This server folded: a line break before Network (or Disk) on phones (hidden elsewhere). The empty line's
    own row gap is taken back so the two lines sit as close as any others */
 .fold-sum li.sum-brk { display: none; }
