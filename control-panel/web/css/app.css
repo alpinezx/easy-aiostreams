@@ -1835,6 +1835,11 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
      ends at the card's right edge under Reboot server; the first three share the rest evenly */
   #view-overview .panel.host > .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
   #view-overview .panel.host > .stat-grid > .stat:nth-child(4n) { text-align: right; }
+  /* Open, a little more room between the heading (Reboot server) and the values, and under the last row */
+  #view-overview .panel.host:not(.folded), #view-overview .panel.vpnc:not(.folded),
+  #view-overview .panel.wd:not(.folded) { padding-bottom: 24px; }
+  #view-overview .panel.host:not(.folded) > .stat-grid, #view-overview .panel.vpnc:not(.folded) > .stat-grid,
+  #view-overview .panel.wd:not(.folded) > .stat-grid { padding-top: 10px; }
   /* A full set of five sites' certificates on one line (see certTiles), edge to edge with equal gaps, the last
      right-aligned like the values' fourth column above it */
   #view-overview .panel.host .stat-grid.cert-five { grid-template-columns: repeat(5, auto); justify-content: space-between; }
