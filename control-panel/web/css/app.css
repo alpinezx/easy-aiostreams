@@ -1840,6 +1840,8 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
   #view-overview .panel.wd:not(.folded) { padding-bottom: 24px; }
   #view-overview .panel.host:not(.folded) > .stat-grid, #view-overview .panel.vpnc:not(.folded) > .stat-grid,
   #view-overview .panel.wd:not(.folded) > .stat-grid { padding-top: 10px; }
+  /* This server's two rows of values a little further apart */
+  #view-overview .panel.host > .stat-grid { row-gap: 30px; }
   /* A full set of five sites' certificates on one line (see certTiles), edge to edge with equal gaps, the last
      right-aligned like the values' fourth column above it */
   #view-overview .panel.host .stat-grid.cert-five { grid-template-columns: repeat(5, auto); justify-content: space-between; }
