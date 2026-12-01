@@ -2926,11 +2926,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .maint-card.mfold.folded > .cl-block:not(.cl-keep) { display: none; } .maint-card.mfold.folded > .cl-block { border-top: 0; padding-top: 12px; } }
 /* The Overview's updates pill (scripts.js pill) and its drawer */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.scripts-pill .up-more { font-weight: 700; padding-left: 8px; margin-left: 2px; border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
-.up-row .rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.up-row .up-go { font-weight: 600; text-decoration: none; }
-@media (hover: hover) { .up-row .up-go:hover { text-decoration: underline; } }
-.up-row .rel-body p { margin: 6px 0 0; }
+.scripts-pill .up-part { white-space: nowrap; }
 /* Phones: the pill always on its own line under the headline, starting under the lamp,
    so a longer headline never moves it */
 @media (max-width: 720px) {
