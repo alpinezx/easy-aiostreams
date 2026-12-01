@@ -50,6 +50,18 @@ def test_a_look_under_a_second_old_uses_the_one_before(monkeypatch):
     assert b._cpu_prev == (t - 0.1, 1196, 1196)   # too close to keep in place of it
 
 
+def test_no_figure_over_an_instant_just_after_starting(monkeypatch):
+    # Only one look so far, a moment old: the figure waits out the rest of a second, or keeps the last
+    monkeypatch.setattr(stack, "_proc_stat_cpu", lines(*["cpu 180 0 20 1200 0 0 0 0"] * 3))
+    waited = []
+    monkeypatch.setattr(stack.time, "sleep", waited.append)
+    b = object.__new__(stack.Backend)
+    b._cpu_prev = (stack.time.monotonic() - 0.3, 1000, 900)
+    assert b._cpu_pct() == 25.0 and 0.6 < waited[0] <= 0.7
+    b._cpu_prev, b._cpu_back = (stack.time.monotonic() - 0.3, 1396, 1300), None
+    assert b._cpu_pct() == 25.0 and len(waited) == 1     # the last figure, no wait
+
+
 def test_looks_are_kept_a_second_apart():
     b = object.__new__(stack.Backend)
     b._keep_look((10.0, 1, 1))

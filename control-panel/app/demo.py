@@ -390,6 +390,9 @@ class DemoBackend:
     def seen(self) -> None:
         pass
 
+    def recheck_containers(self) -> None:
+        pass
+
     def status(self) -> dict:
         defs = [("panel", "aios-ui", "Control panel", "This panel", False, "aios-ui:local"),
                 ("tunnel", "cloudflared", "Cloudflare", "The way in, from Cloudflare", False, "cloudflare/cloudflared:latest"),

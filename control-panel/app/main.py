@@ -195,6 +195,7 @@ async def me(user: str = Depends(current_user)):
 
 BOOT_ID = uuid.uuid4().hex[:12]
 _status_cache: tuple[float, dict] | None = None
+_was_busy: str | None = None     # the panel action running at the last status check
 
 
 def _status_data() -> dict:
@@ -208,10 +209,20 @@ async def status(bg: bool = False, user: str = Depends(current_user)):
     """bg: from a tab in the background, or a page that doesn't show the containers' CPU,
     memory or network speed. It still gets an answer, but doesn't count as somebody looking
     at those, so they stop being sampled (Docker's CPU)."""
-    global _status_cache
+    global _status_cache, _was_busy
     if not bg:
         backend.seen()
     now = time.time()
+    # While a panel action runs, and on the look after it ends, containers that weren't there are
+    # asked about every time: one the action created (VPN on, an add-on started) shows at once.
+    # The shared copy is kept while it runs (polls come every 1.5s from each tab) and dropped once
+    # when it ends, so the page's look right after shows what the action left.
+    busy = jobs.current_id()
+    if busy or _was_busy:
+        backend.recheck_containers()
+    if _was_busy and not busy:
+        _status_cache = None
+    _was_busy = busy
     if _status_cache is None or now - _status_cache[0] > 1:
         data = await asyncio.to_thread(_status_data)
         _status_cache = (now, data)
