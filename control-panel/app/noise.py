@@ -10,7 +10,7 @@ Two kinds of row:
 - where "card": run here, on the card's lines only. The Logs page keeps those lines.
 
 `when` says when a row applies: always, only within 10 s before a Caddy stop line, during or a
-minute after a panel action, the first minutes after boot, a minute after a backup resumed the
+minute after a panel action, the minutes around a reboot, a minute after a backup resumed the
 containers, a minute after that container's own start or AIOStreams' or gluetun's, or when the VPN
 came back by itself.
 
@@ -36,6 +36,7 @@ HEALED = "VPN back by itself"
 RESTART_WINDOW = 10   # logs.js: an AIOStreams cut this long before Caddy's stop line
 JOB_GRACE = 60        # after a panel action ends (and 5 s before it starts)
 BOOT_GRACE = 180      # after the server boots, while Caddy is up before AIOStreams and the VPN
+SHUTDOWN_LEAD = 120   # before it boots: the shutdown, when Caddy can stop while the tunnel still runs
 RESUME_GRACE = 60     # after a backup resumes the containers, or a container's own start (and 5 s before)
 VPN_HEAL_WITHIN = 300  # gluetun finds its public address again within this long of the drop
 VPN_HEAL_MAX = 2       # healed restarts a day kept off the card; from the next one every one shows
@@ -145,8 +146,10 @@ RULES: tuple[Rule, ...] = (
          "While a panel action runs (Restart stack, Update, a VPN switch, a backup) and JOB_GRACE after, the tunnel "
          "can't reach Caddy and Caddy can't reach AIOStreams. Only these two: AIOStreams' start-up checks and the "
          "VPN failing to connect always show."),
-    Rule("away-after-boot", ("caddy", "cloudflared"), None, (BOOT,), "card",
-         "The first BOOT_GRACE after the server boots, while services start in turn."),
+    Rule("away-around-boot", ("caddy", "cloudflared"), None, (BOOT,), "card",
+         "A reboot: SHUTDOWN_LEAD before the server boots, while it shuts down (Docker stops them in no set order: "
+         "Caddy gone first fails an open panel's requests through the tunnel), and BOOT_GRACE after, while services start in turn. A crash logs nothing "
+         "first, so only the last two minutes before one can hide here."),
     Rule("event-loop-stall", ("*",), r'\bEvent loop stalled for \d+ ?ms\b', (BACKUP, OWN_START), "card",
          "Node add-ons (AIOMetadata) see a backup's pause as their event loop stalling for as long as it lasted. "
          "At any other time a stall is worth a look."),
@@ -160,7 +163,7 @@ RULES: tuple[Rule, ...] = (
 )
 
 _CARD = [r for r in RULES if r.where == "card"]
-# Services whose every line is held back during actions and after boot (main._job_windows)
+# Services whose every line is held back during actions and around a reboot (main._job_windows)
 QUIET_WINDOW_SERVICES = {s for r in _CARD if r.pattern is None for s in r.services}
 _AFTER_EVENT = [r for r in _CARD if r.regex and {BACKUP, OWN_START, AIOS_START} & set(r.when)]
 _VPN_DROP = next(r.regex for r in _CARD if HEALED in r.when)

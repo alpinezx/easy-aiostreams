@@ -856,21 +856,29 @@ def test_log_warnings_skip_the_panels_own_actions():
     assert [ln.split(" ")[-1] for ln in kept] == ["restart", "after", "one"]
 
 
-def test_log_warnings_skip_the_first_minutes_after_boot(monkeypatch):
-    """Caddy turning visitors away before AIOStreams is up, right after a reboot, stays off the card."""
+def test_log_warnings_skip_the_minutes_around_a_reboot(monkeypatch):
+    """Caddy turning visitors away before AIOStreams is up, right after a reboot, stays off the card.
+    So does the tunnel failing to reach Caddy while the server shuts down (Caddy stops first, an open
+    panel keeps asking), a few seconds before the boot."""
     from datetime import datetime, timezone
     import app.main as m
     boot = datetime(2026, 11, 13, 2, 6, 19, tzinfo=timezone.utc).timestamp()
     monkeypatch.setattr(m, "_boot_time", lambda: boot)
+    refused = 'error="Unable to reach the origin service. dial tcp 172.18.0.6:80: connect: connection refused"'
     svc = [{"container": "caddy", "name": "Caddy", "lines": [
         '2026-11-13T02:06:28.1Z {"level":"error","msg":"dial tcp 172.19.0.2:3000: connect: connection refused"} at boot',
         '2026-11-13T02:15:00.1Z {"level":"error","msg":"dial tcp 172.19.0.2:3000: connect: connection refused"} later']}]
     svc.append({"container": "aiostreams", "name": "AIOStreams", "lines": [
         "2026-11-13T02:06:40.1Z error: [TorBox] Invalid API key at boot"]})
+    svc.append({"container": "cloudflared", "name": "Cloudflare Tunnel", "lines": [
+        f"2026-11-13T02:00:00.1Z ERR {refused} earlier",
+        f"2026-11-13T02:06:09.1Z ERR {refused} shutdown"]})
     got = m.outside_jobs(svc, m._job_windows())
     assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["later"]
     # Only Caddy and the tunnel are held back: AIOStreams' start-up problems still show
     assert got[1]["lines"] == svc[1]["lines"]
+    # Only the shutdown's minutes: a line well before it still shows
+    assert [ln.split(" ")[-1] for ln in got[2]["lines"]] == ["earlier"]
 
 
 def test_log_warnings_skip_stalls_right_after_a_backup_pause():
@@ -1515,7 +1523,7 @@ def test_noise_rules_table():
         *[(name, (svc,), True, A, "QUIET") for name, svc in quiet],
         ("vpn-drop-healed", ("gluetun",), True, (n.HEALED,), "card"),
         ("away-during-action", ("caddy", "cloudflared"), False, (n.ACTION,), "card"),
-        ("away-after-boot", ("caddy", "cloudflared"), False, (n.BOOT,), "card"),
+        ("away-around-boot", ("caddy", "cloudflared"), False, (n.BOOT,), "card"),
         ("event-loop-stall", ("*",), True, (n.BACKUP, n.OWN_START), "card"),
         ("caddy-missing-panel", C, True, (n.OWN_START,), "card"),
         ("aiostreams-restarted", C, True, (n.AIOS_START,), "card"),
@@ -1524,7 +1532,8 @@ def test_noise_rules_table():
     assert by["aiostreams-restarted"] == by["aiostreams-cut-by-restart"]
     assert all(r.why for r in n.RULES)
     assert len({r.name for r in n.RULES}) == len(n.RULES)
-    assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.RESUME_GRACE, n.VPN_HEAL_WITHIN, n.VPN_HEAL_MAX) == (10, 60, 180, 60, 300, 2)
+    assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.SHUTDOWN_LEAD, n.RESUME_GRACE, n.VPN_HEAL_WITHIN,
+            n.VPN_HEAL_MAX) == (10, 60, 180, 120, 60, 300, 2)
     assert n.QUIET_WINDOW_SERVICES == {"caddy", "cloudflared"}
 
 
