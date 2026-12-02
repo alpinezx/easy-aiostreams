@@ -15,6 +15,9 @@ did, so the panel looks once a minute instead:
 While Phone alerts is set up and on, the panel stays quiet (no duplicates) but keeps its markers up to
 date, so switching Phone alerts off later doesn't bring back old news. A first look only
 reports runs from the last ten minutes, like the watchdog's.
+
+It also keeps the boot times of the last two days, Phone alerts or not: Recent log alerts holds
+back Caddy's and the tunnel's lines around each one (main._job_windows), not only this boot's.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ FRESH = 600          # a first look only reports runs from the last ten minutes
 STALE_RUN = 3600     # a backup still "running" after an hour stopped without saying why
 EVERY = 60
 TRUST = 300          # the file changed this close to its own "alive": written by the panel, not a restore
+BOOTS_FOR = 2 * 86400  # boot times kept this long, for the log alerts' quiet windows (Recent log alerts reads a day)
 
 
 def host_tz(path: Path = Path("/proc/1/root/etc/localtime")):
@@ -72,7 +76,7 @@ class ServerLog:
         self.path = path          # None: kept in memory only (the demo)
         self.facts = facts        # None: never looks (the demo)
         self.lock = threading.Lock()
-        self.state = {"boot_id": None, "alive": 0, "backup": None, "restart": None, "auto": None, "events": []}
+        self.state = {"boot_id": None, "alive": 0, "backup": None, "restart": None, "auto": None, "events": [], "boots": []}
         try:
             saved = json.loads(path.read_text()) if path else None
             if isinstance(saved, dict):
@@ -89,6 +93,11 @@ class ServerLog:
     def events(self) -> list[dict]:
         with self.lock:
             return sorted((dict(e) for e in self.state["events"]), key=lambda e: e["at"], reverse=True)
+
+    def boots(self) -> list[int]:
+        """The server's boots seen in the last BOOTS_FOR, every one the panel ran in (main._job_windows)."""
+        with self.lock:
+            return [b for b in self.state.get("boots") or [] if isinstance(b, int)]
 
     def add(self, at: int, kind: str, text: str) -> None:
         with self.lock:
@@ -165,6 +174,14 @@ class ServerLog:
         if bid and st["boot_id"] and bid != st["boot_id"] and 0 < st["alive"] <= boot_at:
             new.append((boot_at, "reboot", f"Server restarted at {hhmm(boot_at, tz)}. "
                                            f"It was down for {rough(boot_at - st['alive'])}."))
+        if bid and f.get("uptime"):
+            # This boot in the list, quiet or not, on every look: a panel updated mid-boot (its
+            # boot_id already saved) or a restore's reset adds it once, by the uptime's boot time
+            kept = [b for b in self.boots() if b > now - BOOTS_FOR]
+            if not any(abs(b - boot_at) <= 5 for b in kept):
+                kept.append(boot_at)
+            with self.lock:
+                st["boots"] = kept[-50:]
         if bid:
             st["boot_id"] = bid
         st["alive"] = int(now)

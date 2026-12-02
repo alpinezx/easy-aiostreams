@@ -105,6 +105,40 @@ def test_survives_a_panel_restart_and_ignores_a_restored_file(tmp_path):
     assert log.state["boot_id"] == "b"
 
 
+def test_every_boot_of_the_last_two_days_is_kept_for_the_log_alerts(tmp_path):
+    """Phone alerts on or not, first look too; one boot seen again (a restore's reset, a second off
+    by the uptime) counts once, old ones go, and they survive a panel restart."""
+    path = tmp_path / "s.json"
+    f = Facts(quiet=True)
+    log = ServerLog(path, f)
+    log.check(T)                                   # first look: this boot
+    f.v["uptime"] = 5061
+    log.check(T + 60)                              # same boot: nothing new
+    f.v.update(boot_id="b", uptime=100)
+    log.check(T + 600)
+    assert log.boots() == [T - 5000, T + 500]
+    log.state["boot_id"] = None                    # as after a restore's reset
+    f.v["uptime"] = 160
+    log.check(T + 661)
+    assert log.boots() == [T - 5000, T + 500]
+    f.v.update(boot_id="c", uptime=10)
+    log.check(T + 2 * 86400)
+    assert log.boots() == [T + 500, T + 2 * 86400 - 10]
+    assert ServerLog(path, f).boots() == log.boots()
+    assert log.events() == []                      # quiet: the boots are kept all the same
+
+
+def test_a_panel_updated_mid_boot_adds_this_boot(tmp_path):
+    """A file from a panel before the boot list: boot_id already this boot's, no list. The next look adds it."""
+    path = tmp_path / "s.json"
+    f = Facts()
+    log = ServerLog(path, f)
+    log.check(T)
+    log.state["boots"] = []                        # as saved by the older panel
+    log.check(T + 60)
+    assert log.boots() == [T + 60 - 5000]
+
+
 def test_remove_and_clear_and_save(tmp_path):
     path = tmp_path / "s.json"
     log = ServerLog(path, None)

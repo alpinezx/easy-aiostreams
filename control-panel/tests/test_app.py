@@ -871,13 +871,16 @@ def test_log_warnings_skip_the_minutes_around_a_reboot(monkeypatch):
     svc.append({"container": "aiostreams", "name": "AIOStreams", "lines": [
         "2026-11-13T02:06:40.1Z error: [TorBox] Invalid API key at boot"]})
     svc.append({"container": "cloudflared", "name": "Cloudflare Tunnel", "lines": [
+        f"2026-11-13T00:59:50.1Z ERR {refused} first-reboot",
         f"2026-11-13T02:00:00.1Z ERR {refused} earlier",
         f"2026-11-13T02:06:09.1Z ERR {refused} shutdown"]})
+    # An earlier reboot that day, from serverlog's list: its shutdown stays off the card too
+    monkeypatch.setattr(m.serverlog, "boots", lambda: [int(boot) - 3980])
     got = m.outside_jobs(svc, m._job_windows())
     assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["later"]
     # Only Caddy and the tunnel are held back: AIOStreams' start-up problems still show
     assert got[1]["lines"] == svc[1]["lines"]
-    # Only the shutdown's minutes: a line well before it still shows
+    # Only the reboots' minutes: a line well before this one still shows
     assert [ln.split(" ")[-1] for ln in got[2]["lines"]] == ["earlier"]
 
 

@@ -1158,9 +1158,11 @@ def _job_windows() -> list[tuple[float, float]]:
         runs = [(j["started"], j["ended"] or now) for j in jobs.items.values() if j.get("started")]
         runs += [(a, b) for a, b in jobs.spans]
     out = [(a - 5, b + JOB_GRACE) for a, b in runs]
-    boot = _boot_time()
-    if boot:
-        out.append((boot - SHUTDOWN_LEAD, boot + BOOT_GRACE))
+    # This boot, and the earlier ones of the last day: a second reboot mustn't bring back the first's lines
+    boots = set(serverlog.boots())
+    if (boot := _boot_time()):
+        boots.add(boot)
+    out += [(b - SHUTDOWN_LEAD, b + BOOT_GRACE) for b in sorted(boots)]
     return out
 
 
