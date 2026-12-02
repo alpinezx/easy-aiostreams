@@ -251,7 +251,7 @@ function extras(w) {
       const input = h("input", { type: "checkbox", checked: false, "aria-disabled": "true" });
       const sw = h("label", { class: "sw sw-muted", "aria-label": title, title: why }, input, h("i", { "aria-hidden": "true" }));
       sw.addEventListener("click", (e) => { e.preventDefault(); toast(why, false, 7000); });
-      return h("div", { class: "wd-opt" },
+      return h("div", { class: "wd-opt wd-opt-na" },   // -na: can't be switched on here, so it isn't counted
         h("span", {}, h("span", { class: "wd-opt-title", text: title }), h("span", { class: "dim wd-opt-text", text: "Muted on the Overview." })),
         sw);
     }
@@ -268,7 +268,7 @@ function extras(w) {
       } finally { input.disabled = !!disabled; }
     });
     // Only the switch flips it: a tap on the title or text (easy with a thumb while scrolling) does nothing
-    return h("div", { class: "wd-opt" },
+    return h("div", { class: "wd-opt" + (disabled ? " wd-opt-na" : "") },
       h("span", {}, h("span", { class: "wd-opt-title", text: title }), h("span", { class: "dim wd-opt-text", text: text })),
       h("label", { class: "sw", "aria-label": title }, input, h("i", { "aria-hidden": "true" })));
   };
@@ -323,7 +323,10 @@ function extras(w) {
   const word = h("span", { class: "dim wd-opts-word" });
   const tally = () => {
     const n = body.querySelectorAll(".wd-opt input:checked").length;
-    word.textContent = n ? `${n} active` : "None";
+    // The rows drawn are the ones this server has (add-on rows appear once installed), so the total follows the add-ons;
+    // a muted or pinned-version row can't be switched on here, so it isn't counted
+    const all = body.querySelectorAll(".wd-opt:not(.wd-opt-na) input").length;
+    word.textContent = !n ? "None" : n === all ? `${n} active` : `${n} of ${all} active`;
     word.className = n ? "wd-opts-word ok" : "dim wd-opts-word";   // a state word is green when something's on, like Active elsewhere
   };
   const box = h("div", { class: "panel wd-opts" + (open ? "" : " folded") });

@@ -88,7 +88,7 @@ function updates(m) {
   const pk = u.packages || [];
   const j = m.last && m.last.what === "Install updates" ? m.last : null;   // another job's output keeps its card at the page's foot
   // With nothing waiting and something installed, the line saying when and how the last install ended heads the preview, with
-  // "Show last update" under it on a phone, and on a computer beside Show output and List updates in the card's foot
+  // "Show last" under it on a phone, and on a computer beside Show output and List updates in the card's foot
   const hasLast = !pk.some((p) => !p.phased) && u.installed && u.installed.packages.length;
   const lastDone = !PHONE_Q.matches && hasLast ? u.installed : null;
   // The lines under Waiting ("2 for security, 3 phasing in") and Checked ("The package lists") are hidden by CSS:
@@ -147,7 +147,7 @@ function updates(m) {
 // Check now: apt update on the server, only when pressed (apt refreshes its lists by itself about once a day,
 // later when the server was off). Hidden until the server's setup-maintenance.sh has the command.
 let checking = false;
-// A computer: in the card's foot. A phone: at the right of What's waiting (or Show last update), drawn like it.
+// A computer: in the card's foot. A phone: at the right of What's waiting (or Show last), drawn like it.
 function checkBtn(m, phone) {
   if (!m.can_check) return null;
   const word = checking ? "Checking…" : "Check now";
@@ -204,7 +204,7 @@ function peekOpen(label, open) {
 }
 // A computer's button for what the last update installed: beside Show output and List updates, the list icon and the words
 function lastOpen(u) {
-  return listOpen("Show last update", "What the last update installed", () => openUpdates(u, true));   // no time: the heading above already says when
+  return listOpen("Show last", "What the last update installed", () => openUpdates(u, true));   // no time: the heading above already says when
 }
 function listOpen(label, title, onclick) {
   const ic = h("span", {});
@@ -242,7 +242,7 @@ function updPeek(u, pk, j, chk) {
   const open = () => openUpdates(u, true);
   // The heading says how the last install ended; the button that opens it is under it on a phone, in the card's foot on a computer
   const head = j ? lastLine(j) : `Last update${when}`;
-  if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, h("p", { class: "upd-peek-head" }, head), pair(peekOpen("Show last update", open)));
+  if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, h("p", { class: "upd-peek-head" }, head), pair(peekOpen("Show last", open)));
   return h("div", { class: "upd-peek" },
     h("p", { class: "upd-peek-head" }, head, phasing ? h("span", { class: "dim", text: phasing }) : null),
     peekRows(done.packages),
