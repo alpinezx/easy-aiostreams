@@ -5,7 +5,7 @@ import { $, h, clear, api, toast } from "./util.js";
 
 const CARDS = {
   flow: ["Request flow", "Visitors through Caddy to AIOStreams, and the add-ons"],
-  warn: ["Recent log alerts", "The latest from every service's log"],
+  warn: ["Log alerts", "The latest from every service's log"],
   server: ["This server", "Uptime, certificate, memory, disk and backups"],
   aiostreams: ["AIOStreams", "Its version and updates"],
   aiometadata: ["AIOMetadata", "Its version, updates and pages"],

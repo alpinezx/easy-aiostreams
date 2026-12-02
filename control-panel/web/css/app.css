@@ -654,7 +654,7 @@ button.chip:hover { text-decoration: underline; }
   .warnc .card-head { align-items: flex-start; min-height: 0; }
   /* the head is top-aligned (the folded summary wraps under the title), so the icons come 3.5px down to sit
      on the title's middle like the other cards' corner icons */
-  .warnc .card-acts { gap: 2px; margin: -4.5px -8px -8px auto; }
+  .warnc .card-acts { gap: 6px; margin: -4.5px -8px -8px auto; }
   .warnc .card-acts > .card-cog, .warnc .card-acts > .warn-logs, .warnc .card-acts > .warn-clear { padding: 8px; margin: 0; }
   .warnc .card-acts > .card-cog svg { width: 16px; height: 16px; }
   /* the three icons' ink ends level with the sliders': the Logs lines draw short, so 1px down (the bin needs no
@@ -3054,7 +3054,7 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
 .bell-act .fa-icon { display: block; }
 .ver-head > .bell-act + .btn.fold-act { margin-left: 10px; }
 @media (max-width: 720px) {
-  .ver-card .ver-head > .btn.fold-act.bell-act { position: absolute; right: 50px; padding: 8px; margin: 0; transform: translateY(-50%); order: 4; }
+  .ver-card .ver-head > .btn.fold-act.bell-act { position: absolute; right: 46px; padding: 8px; margin: 0; transform: translateY(-50%); order: 4; }
   .ver-card.folded .ver-head > .btn.fold-act.bell-act { top: 24px; }
   .ver-card:not(.folded) .ver-head > .btn.fold-act.bell-act { top: 28px; }
   .ver-card .ver-head:has(> .bell-act) .fold-title { padding-right: 100px; }

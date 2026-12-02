@@ -1136,7 +1136,7 @@ function warnCard(el) {
   const errs = rows.filter((r) => r.cls === "error").length, warns = rows.length - errs;
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const card = h("section", { class: "panel warnc" + (folded ? " folded" : "") + (rows.length ? " has-rows" : "") }, h("div", { class: "card-head" },
-    h("h3", {}, foldTitle("warn", "Recent log alerts")),
+    h("h3", {}, foldTitle("warn", "Log alerts")),
     folded ? foldSum([[errs ? plural(errs, "error") : "", "bad"], [warns ? plural(warns, "warning") : "", "warn"],
       [warnData && !rows.length ? "None today" : "", "ok"]]) : null,
     // The corner: Clear (only with rows), Choose services and Logs; icons on phones and once folded
