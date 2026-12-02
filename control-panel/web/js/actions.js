@@ -249,10 +249,21 @@ export function closeDrawer() {
 }
 $("#drawer-x").addEventListener("click", closeDrawer);
 
+// The log follows its end until the reader scrolls up. When the heading or the bar under the log
+// changes height (the job finishes, "No restart needed" appears), the log's box resizes without a
+// scroll event, so the end slipped a line or two out of view: follow the resize too.
+let stuck = true;
+const drawerTerm = $("#drawer-term");
+drawerTerm.addEventListener("scroll", () => {
+  stuck = drawerTerm.scrollTop + drawerTerm.clientHeight >= drawerTerm.scrollHeight - 30;
+});
+if (window.ResizeObserver) {
+  new ResizeObserver(() => { if (stuck) drawerTerm.scrollTop = drawerTerm.scrollHeight; }).observe(drawerTerm);
+}
+
 function addLine(term, k, t) {
-  const stick = term.scrollTop + term.clientHeight >= term.scrollHeight - 30;
   term.append(h("div", { class: `ln ${k}`, text: t || " " }));
-  if (stick) term.scrollTop = term.scrollHeight;
+  if (stuck) term.scrollTop = term.scrollHeight;
 }
 
 function finish(job, code, restart = false) {
@@ -342,6 +353,7 @@ export async function openJob(id, reconnecting, before) {
     return;
   }
   const term = $("#drawer-term"); clear(term);
+  stuck = true;
   if (before) {
     term.append(h("div", { class: "ln job-before" }, `${before.text} `,
       h("a", { href: "#", text: "View its output", onclick: (e) => { e.preventDefault(); openJob(before.id); } })));
@@ -353,7 +365,9 @@ export async function openJob(id, reconnecting, before) {
   if (job.ended) {
     job.lines.forEach((l) => addLine(term, l.k, l.t));
     finish(job, job.code);
-    term.scrollTop = term.scrollHeight;
+    // Looking back at a finished job: from the top. A failed one opens at its end, where the red lines are
+    stuck = job.code !== 0;
+    term.scrollTop = stuck ? term.scrollHeight : 0;
     return;
   }
   $("#drawer-title").textContent = `${job.running}…`;
