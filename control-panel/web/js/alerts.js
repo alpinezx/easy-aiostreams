@@ -228,7 +228,7 @@ function render(w) {
 function tzNote(tz) {
   if (!tz) return "server time";
   if (/^(Etc\/)?(UTC|UCT|GMT|Universal|Zulu)$/.test(tz))
-    return "server time (UTC; for your own, run sudo timedatectl set-timezone Area/City, e.g. Europe/London)";
+    return "server time (UTC; to use your own time zone, run sudo timedatectl set-timezone Area/City, e.g. Europe/London)";
   return `server time (${tz})`;
 }
 
@@ -290,7 +290,7 @@ function extras(w) {
   });
   const when = h("div", { class: "wd-when-row", hidden: !opt.weekly },
     day, time, setBtn,
-    h("span", { class: "dim", text: `24-hour, ${tzNote(w.timezone)}, within 2 minutes of it` }));
+    h("span", { class: "dim", text: `24-hour, ${tzNote(w.timezone)}` }));
   const body = h("div", { class: "wd-opts-body" },
     row("updates", "When a new AIOStreams release is out", w.channel === "nightly"
       ? "One per nightly build, with how to update. Nightly builds come out daily or more, so this can be chatty."

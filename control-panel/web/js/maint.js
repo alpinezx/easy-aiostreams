@@ -522,14 +522,14 @@ function proxies(m) {
     title: p.can_auto ? null : "This server's scripts are from before automatic updates. Update them on the Scripts tab." },
     h("option", { value: "off", text: "Only when I press Update" }), h("option", { value: "monthly", text: "Automatically, once a month" }));
   auto.value = p.auto;
-  const both = tunnel ? "Caddy and the tunnel" : "Caddy";
+  const both = title;   // the card's own heading: "Caddy and Cloudflare", or just "Caddy"
   auto.addEventListener("change", async () => {
     auto.disabled = true;
     try {
       last.proxies = await api("/api/auto-updates", { method: "PUT", body: JSON.stringify({ mode: auto.value }) });
       setMaint(last);
-      toast(auto.value === "off" ? `${both} update only when you press Update.`
-        : `${both} update by themselves once a month, on the first Wednesday at 03:15 server time. Activity says when.`);
+      toast(auto.value === "off" ? `${both} ${tunnel ? "update" : "updates"} only when you press Update.`
+        : `${both} ${tunnel ? "update themselves" : "updates itself"} once a month, on the first Wednesday at 03:15 server time. Activity says when it ran.`);
     } catch (e) { toast(e.message || "Couldn't change it."); }
     render(true);
   });

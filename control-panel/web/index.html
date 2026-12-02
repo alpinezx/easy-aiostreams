@@ -137,7 +137,7 @@
         <li><b>exiting; byeee!!</b> and the shutdown lines: Caddy stopping for the restart.</li>
         <li><b>Caddyfile input is not formatted</b>, and <b>HTTP/2 / HTTP/3 skipped</b> on <code class="mono">:80</code>: shown on every start, and harmless.</li>
         <li><b>dial tcp … :8080 connection refused</b>: the panel itself restarting, so it can't be reached for a moment.</li>
-        <li><b>lookup aios-ui … server misbehaving</b>, status 502: the panel container was stopped or being rebuilt while a browser tab was still open and asking it for updates.</li>
+        <li><b>lookup aios-ui … server misbehaving</b>, status 502: the panel container was stopped or was being rebuilt while a browser tab was still open and asking it for updates.</li>
       </ul>
       <p>Worth a look: <b>tls</b> or <b>acme</b> errors (certificate trouble), or <b>dial tcp</b> errors that keep repeating (a service Caddy can't reach).</p>
     </details>

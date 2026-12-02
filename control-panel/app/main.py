@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import audit, auth, config, panelupdate, releases, scriptsync, serverip
 from .actions import SCRIPTS, BadAction, build_delete_config, build_restore, build_use_file, resolve
-from .noise import BOOT_GRACE, JOB_GRACE, QUIET_WINDOW_SERVICES, RESUME_GRACE, after_resumes, card_lines, outside_jobs  # noqa: F401
+from .noise import BOOT_GRACE, JOB_GRACE, SHUTDOWN_LEAD, QUIET_WINDOW_SERVICES, RESUME_GRACE, after_resumes, card_lines, outside_jobs  # noqa: F401
 from .noise import line_time as _line_time
 from .proxy import CaddyProxyHeaders
 from .stack import BACKUP_NAME, RESTARTABLE, WITH_MAIN, backup_path, note_planned
@@ -1151,16 +1151,18 @@ def _boot_time() -> float | None:
 
 def _job_windows() -> list[tuple[float, float]]:
     """Times when Caddy's and the tunnel's lines stay off Recent warnings: each panel action and
-    a minute after it, and the first minutes after the server boots, when services start in turn
-    (rules away-during-action and away-after-boot in app/noise.py, with every other such rule)."""
+    a minute after it, and the minutes around a reboot: its shutdown, then services starting in turn
+    (rules away-during-action and away-around-boot in app/noise.py, with every other such rule)."""
     now = time.time()
     with jobs.lock:
         runs = [(j["started"], j["ended"] or now) for j in jobs.items.values() if j.get("started")]
         runs += [(a, b) for a, b in jobs.spans]
     out = [(a - 5, b + JOB_GRACE) for a, b in runs]
-    boot = _boot_time()
-    if boot:
-        out.append((boot, boot + BOOT_GRACE))
+    # This boot, and the earlier ones of the last day: a second reboot mustn't bring back the first's lines
+    boots = set(serverlog.boots())
+    if (boot := _boot_time()):
+        boots.add(boot)
+    out += [(b - SHUTDOWN_LEAD, b + BOOT_GRACE) for b in sorted(boots)]
     return out
 
 

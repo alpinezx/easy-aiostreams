@@ -564,7 +564,7 @@ function mgrCard(st, avail) {
   const corner = open
     // Short, so it fits beside the title on a phone; when they close is in its tooltip and on the Add-ons page
     ? h("a", { class: "chip warn", href: "#addons", text: "Sign-ups open",
-        title: `Anyone with the address can make a login${m.signups_until ? ` until ${untilTime(m.signups_until)}` : ""}. Close them on the Add-ons page.` })
+        title: `Anyone with the address can make a login${m.signups_until ? ` until ${untilTime(m.signups_until)}` : ""}. Close sign-ups on the Add-ons page.` })
     : null;
   return addonVerCard(st, avail, { id: "aiomanager", name: "AIOManager", rel: mgrRel, version: m.version,
     pages: m.domain ? cardPages(m.domain, [["Dashboard", "/"]]) : null, corner, foldCorner: open ? corner : null });
@@ -744,7 +744,7 @@ const place = (s) => { const i = SVC_FIRST.indexOf(s.key); return i < 0 ? SVC_FI
 // direct) and its Restart is Restart stack, each confirm opening with why
 const VPN_RESTART_LEAD = "The VPN can't restart on its own, as AIOStreams runs inside it.";
 const VPN_STOP_LEAD = "Stopping the VPN turns it off, as Turn VPN off on its card does.";
-const VPN_START_LEAD = "Starting the VPN turns it on, as Turn VPN on on its card does.";
+const VPN_START_LEAD = "Starting the VPN turns it on, as the button on its card does.";
 // Switched off, the VPN has no container, so the server lists no row for it: one is drawn here instead, "Off" with
 // Start (Turn VPN on), so it can be started where it was stopped. Not when no config is saved: only its page asks for one.
 function servicesWithVpn(st) {
