@@ -86,7 +86,7 @@ RULES: tuple[Rule, ...] = (
     Rule("panel-restarting", CADDY, r'dial tcp [0-9.]+:8080: connect: connection refused', A, "NOISE",
          "The panel itself restarting."),
     Rule("panel-gone", CADDY, r'lookup aios-ui on [^ ]+: (server misbehaving|no such host)', A, "NOISE",
-         "The panel container stopped or being rebuilt."),
+         "The panel container was stopped or is being rebuilt."),
     Rule("aiostreams-cut-by-restart", CADDY, AIOS_CUT, (BEFORE_CADDY_STOP,), "CUT_BY_AIOS",
          "AIOStreams cutting a response is noise only next to a stack restart (Caddy's stop line within "
          "RESTART_WINDOW after it, or AIOStreams or the VPN starting: aiostreams-restarted); on its own it "

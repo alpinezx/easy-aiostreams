@@ -292,8 +292,8 @@ class DemoBackend:
             else:
                 out.append({"at": at, "kind": "backup", "text": f"Scheduled backup made: {name}, 14MB."})
         boot = int(four - 2 * 86400 + 31 * 60 + 40)
-        out.append({"at": boot, "kind": "reboot", "text": f"Server restarted at {time.strftime('%H:%M', time.localtime(boot))} "
-                    "for its scheduled reboot. It was down for under 2 minutes."})
+        out.append({"at": boot, "kind": "reboot", "text": f"Server restarted at {time.strftime('%H:%M', time.localtime(boot))}. "
+                    "It was down for under 2 minutes."})
         out.append({"at": int(four - 9 * 86400 + 30 * 60), "kind": "restart-skipped",
                     "text": "Scheduled reboot skipped. Not needed: no update was waiting for one."})
         return out

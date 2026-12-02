@@ -316,7 +316,7 @@ function lostJob(id) {
   $("#drawer-title").textContent = job ? `${job.label}: the panel restarted` : "The panel restarted";
   $("#drawer-sub").textContent = job && job.action === "maint.updates"
     ? "Docker was updated, which restarted this panel, so the output stops here. The updates carry on by themselves; System updates shows what's left."
-    : "Docker restarted while this ran, and this panel with it, so the output stops here. The job carries on on the server; the cards on this page show how it ended.";
+    : "Docker restarted while this ran, and this panel with it, so the output stops here. The job keeps running on the server; the cards on this page show how it ended.";
   const foot = $("#drawer-foot"); clear(foot);
   foot.append(h("span", { class: "result", text: "Output cut short" }));
   window.dispatchEvent(new CustomEvent("job-finished"));
@@ -347,7 +347,7 @@ export async function openJob(id, reconnecting, before) {
     if (openId !== id || $("#drawer").hidden) return;
     const foot = $("#drawer-foot"); clear(foot);
     if (e.status === 404) { lostJob(id); return; }
-    $("#drawer-sub").textContent = "The panel is restarting with Docker. The job carries on on the server; this reconnects by itself.";
+    $("#drawer-sub").textContent = "The panel is restarting with Docker. The job keeps running on the server; this reconnects by itself.";
     foot.append(h("span", { class: "spin", "aria-hidden": "true" }), h("span", { class: "dim", text: "Reconnecting" }));
     setTimeout(() => openJob(id, true, before), 3000);
     return;

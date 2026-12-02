@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 2 December 2026
 
+- **Fixed:** Wording tidied across the panel: the automatic updates note now says "Caddy updates itself" (or "Caddy and Cloudflare update themselves"), and a few other lines read properly. The Weekly check-in line no longer says "within 2 minutes of it". Server restart entries in Activity are shorter, for example "Server restarted at 05:30 after a clean shutdown. It was down for 8 seconds." (Panel 1.73.3)
 - **Fixed:** The job drawer's log now stays at its end while a job runs, including as the heading and the bar under the log change when it finishes, so there is no little scroll left to do. If you scroll up to read, it leaves you there. A finished job opened from Activity starts at the top (a failed one at its end). (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
 - On a phone and a computer, System updates' button for the last install's output reads Show last. (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
 - Phone alerts' Also tell me says how many of this server's optional alerts are on, such as 8 of 10 active, counting the add-on alerts this server has. (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))

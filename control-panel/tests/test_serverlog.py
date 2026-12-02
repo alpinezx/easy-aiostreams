@@ -31,7 +31,7 @@ def test_a_restart_is_logged_with_its_down_time(tmp_path):
     assert len(log.events()) == 1
 
 
-def test_a_scheduled_reboot_says_so_and_a_skipped_one_has_its_own_line(tmp_path):
+def test_a_scheduled_reboot_has_no_line_of_its_own_and_a_skipped_one_has(tmp_path):
     f = Facts()
     log = ServerLog(tmp_path / "s.json", f)
     log.check(T)
@@ -41,7 +41,7 @@ def test_a_scheduled_reboot_says_so_and_a_skipped_one_has_its_own_line(tmp_path)
     f.v.update(boot_id="b", uptime=20)
     log.check(T + 100)
     [e] = log.events()
-    assert "for its scheduled reboot. It was down for under 2 minutes." in e["text"]
+    assert e["text"].endswith(". It was down for under 2 minutes.") and "scheduled" not in e["text"]
     f.v["restart_last"] = f"{T + 200}|skipped|Not needed: no update was waiting for one."
     log.check(T + 260)
     assert log.events()[0]["text"] == "Scheduled reboot skipped. Not needed: no update was waiting for one."

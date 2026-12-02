@@ -1217,7 +1217,7 @@ do_boot() {
         body="The server restarted at $when$why without a clean shutdown."$'\n'"It was last seen at $(date -d "@$last" '+%H:%M')."
     fi
     if ! reboots_on; then
-        log_event reboot "Server restarted at $when$why$down. No alert: restart alerts are off."
+        log_event reboot "Server restarted at $when$down."   # kept short: it shows as a whole entry in Activity
         return 0
     fi
     # A few tries: the network can take a moment after boot
@@ -1579,7 +1579,7 @@ do_extras() {
                 [[ "$t" =~ ^([01]?[0-9]|2[0-3]):[0-5][0-9]$ ]] || { warn "Use HH:MM, for example 10:15."; continue; }
                 set_option weekly_day "$d" >/dev/null
                 set_option weekly_time "$t" >/dev/null
-                echo "The check-in goes out on ${DAY_NAMES[$((d - 1))]}s from $(weekly_time), server time ($(server_timezone)), within 2 minutes of it."
+                echo "The check-in goes out on ${DAY_NAMES[$((d - 1))]}s from $(weekly_time), server time ($(server_timezone))."
                 [[ "$(date +%Z)" == UTC ]] && echo "This server is on UTC. For your own time: sudo timedatectl set-timezone Area/City (for example Europe/London)."
                 ;;
             0|"") return 0 ;;

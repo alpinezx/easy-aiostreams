@@ -8,7 +8,7 @@ did, so the panel looks once a minute instead:
   was down from the last time the panel saw it running (saved every minute).
 - scheduled backups and skipped scheduled reboots: a newer line in backup-last-run or
   restart-last-run than the last one seen. A scheduled reboot that went ahead isn't its own
-  entry: the restart after it says "for its scheduled reboot".
+  entry: the restart after it is the record.
 - automatic updates for Caddy and the tunnel: a newer line in auto-update-last-run. The
   watchdog doesn't report these, so they're logged with Phone alerts on too.
 
@@ -28,7 +28,6 @@ from typing import Callable
 
 KEEP = 100
 FRESH = 600          # a first look only reports runs from the last ten minutes
-PLANNED = 900        # a scheduled reboot this long before a boot was that boot
 STALE_RUN = 3600     # a backup still "running" after an hour stopped without saying why
 EVERY = 60
 TRUST = 300          # the file changed this close to its own "alive": written by the panel, not a restore
@@ -164,8 +163,7 @@ class ServerLog:
         bid = (f.get("boot_id") or "").strip()
         boot_at = int(now - float(f.get("uptime") or 0))
         if bid and st["boot_id"] and bid != st["boot_id"] and 0 < st["alive"] <= boot_at:
-            why = " for its scheduled reboot" if r and r[1] == "restarted" and 0 <= boot_at - r[0] < PLANNED else ""
-            new.append((boot_at, "reboot", f"Server restarted at {hhmm(boot_at, tz)}{why}. "
+            new.append((boot_at, "reboot", f"Server restarted at {hhmm(boot_at, tz)}. "
                                            f"It was down for {rough(boot_at - st['alive'])}."))
         if bid:
             st["boot_id"] = bid
