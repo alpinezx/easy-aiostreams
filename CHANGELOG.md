@@ -2,9 +2,15 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 2 December 2026
+
+- **Fixed:** The job drawer's log now stays at its end while a job runs, including as the heading and the bar under the log change when it finishes, so there is no little scroll left to do. If you scroll up to read, it leaves you there. A finished job opened from Activity starts at the top (a failed one at its end). (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
+- On a phone and a computer, System updates' button for the last install's output reads Show last. (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
+- Phone alerts' Also tell me says how many of this server's optional alerts are on, such as 8 of 10 active, counting the add-on alerts this server has. (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
+
 ## 1 December 2026
 
-- **Panel packages updated:** FastAPI 0.165 and uvicorn 0.55, from the monthly dependency check. (Panel 1.73.2, [#250](https://github.com/alpinezx/easy-aiostreams/pull/250))
+- **Panel packages updated:** FastAPI 0.165 and uvicorn 0.55, from the monthly dependency check. (Panel 1.73.2, [#251](https://github.com/alpinezx/easy-aiostreams/pull/251))
 - On a wide screen, the open This server, VPN and Phone alerts cards on the Overview have a little more room between their heading and values, and under their last row. This server's two rows of values are also further apart. (Panel 1.73.1, [#249](https://github.com/alpinezx/easy-aiostreams/pull/249))
 - System updates on the Maintenance page has a Check now button that refreshes the package lists, as apt update would, so waiting updates show without waiting for the system's own daily check. It installs nothing and runs only when pressed. It appears once setup-maintenance.sh is updated on the Scripts tab. (Panel 1.73.0, [#248](https://github.com/alpinezx/easy-aiostreams/pull/248))
 - On a phone, the folded Phone alerts card always puts Checked on a line of its own, and each Services row's Stop and Restart sit on the service's name line. Phone alerts that are stopped now say Stopped in plain grey rather than amber, as stopping them is a choice, not a fault. (Panel 1.73.0, [#248](https://github.com/alpinezx/easy-aiostreams/pull/248))
