@@ -414,7 +414,8 @@ function vpnCard(v) {
     : v.connected ? ["ok", "Connected"] : ["down", "Disconnected"];
   const card = h("div", { class: "panel vpn-card" },
     h("div", { class: "vpn-head" },
-      h("div", { class: "vpn-state" }, h("span", { class: "lamp", dataset: { s: lamp }, "aria-hidden": "true" }), h("span", { text: word })),
+      // No dot: the word carries the state, green when connected, red when it isn't, plain when the VPN is off
+      h("div", { class: "vpn-state" }, h("span", { class: "vpn-state-word", dataset: { s: lamp }, text: word })),
       v.checked_at ? h("span", { class: "vpn-checked", text: `Checked ${ago(v.checked_at)}` }) : null));
   const up = v.mode === "on" && v.connected;
   const where = h("div", { class: "vpn-grid" },

@@ -727,6 +727,8 @@ h2.sec { margin: 0 0 12px; font-size: 1.1rem; font-weight: 650; letter-spacing: 
 .vpn-card { padding: 18px 20px; }
 .vpn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vpn-state { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 1.05rem; }
+.vpn-state-word[data-s="ok"] { color: var(--ok); }
+.vpn-state-word[data-s="down"] { color: var(--bad); }
 .vpn-checked { color: var(--faint); font-size: .86rem; }
 /* A card title beside something (the bin, Right now): the 12px every card title has goes under the
    whole row, so the two stand level */
@@ -980,6 +982,22 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
   .stat-grid > .cert-tile { order: 1; }
   .stat-grid > .cert-sec { order: 2; margin-top: 0; }
   .stat-grid > .grid-btn { order: 3; }
+}
+/* Phone alerts page, on a computer: Watchdog, Last check, Result and Checks across the card, then the strip with
+   its buttons at the right (the Overview's layout). Phones use the one-per-line rows below. */
+@media (min-width: 721px) {
+  /* Spread evenly: the first at the card's left edge, the last (and its note) at the right edge */
+  .vpn-card.wd-stats > .stat-grid { display: flex; justify-content: space-between; gap: 24px; margin-top: 0; }
+  .vpn-card.wd-stats > .stat-grid > .stat:last-child { text-align: right; }
+  .vpn-card.wd-stats .wd-days-desk { align-items: flex-end; }
+  /* Reset, Stop watchdog and Send test alert in one row at the right, level with today's line */
+  .vpn-card.wd-stats .wd-desk-acts { display: flex; align-items: baseline; gap: 10px; }
+  .vpn-card.wd-stats .wd-desk-acts > .vpn-acts { margin-left: 0; }
+  /* the other two sit 6px low (the Phone alerts buttons' own nudge): Reset goes with them */
+  .vpn-card.wd-stats .wd-desk-acts > .btn { position: relative; top: 7px; margin-right: 0; }
+  /* the bin is drawn 16px, the others 13px: lifted so its foot ends where theirs do, not below the text's baseline */
+  .vpn-card.wd-stats .wd-desk-acts > .wd-reset > svg { transform: translateY(-1px); }
+  .vpn-card.wd-stats .wd-days-desk .wd-today { margin-top: 8px; }
 }
 /* Phones: one value per line, the label on the left and the value with its note on the right,
    so nothing has to wrap in a half-width column */
@@ -1988,7 +2006,7 @@ html:has(> body > .drawer:not([hidden]), > body > #dialog:not([hidden])) { overf
 .sched-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .sched-head h3 { margin: 0; }
 .sched-card.folded .sched-head { margin-bottom: 0; }
-.sched-card.folded .sched-fold-word { display: inline; }
+.sched-card.folded .sched-fold-word { display: inline; white-space: nowrap; }
 .sched-card.folded .rs-block, .sched-card.folded .sched-last:not(.warn), .sched-card.folded > p.small, .sched-card.folded > .bk-foot { display: none; }
 .bk-card.has-items { background: var(--raised); border: 1px solid var(--card-edge); border-radius: var(--radius); overflow: hidden; margin-top: 0; }
 .bk-card.has-items .backups-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 16px; font-size: .98rem; }
@@ -2226,7 +2244,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .maint-card.mfold.folded > .stat-grid, .maint-card.mfold.folded > .card-foot { display: none; }
   .fold-word { font-weight: 600; }
   .fold-word.ok { color: var(--ok); } .fold-word.warn { color: var(--warn); } .fold-word.dim { color: var(--faint); }
-  .maint-card.rs-phone.folded .sched-fold-word { display: inline; }
+  .maint-card.rs-phone.folded .sched-fold-word { display: inline; white-space: nowrap; }
   .maint-card.rs-phone.folded > .rs-block:not(.rs-keep), .maint-card.rs-phone.folded > .stat-grid,
   .maint-card.rs-phone.folded > .card-foot:not(:has(.warn)) { display: none; }
 }

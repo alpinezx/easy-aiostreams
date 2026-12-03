@@ -6,7 +6,7 @@ import { runAction, ask } from "./actions.js";
 // topic with a test alert straight after. The topic acts like a password, so the
 // server only ever sends it masked.
 
-let st = null, loading = false;
+let st = null, loading = false, lastW = null;
 
 const actFor = (id) => { const a = st && st.actions.find((x) => x.id === id); return a && a.available ? a : null; };
 
@@ -33,11 +33,15 @@ const PHONE = matchMedia("(max-width: 720px)");
 const homeActs = () => $("#view-alerts .vpn-headrow").append($("#alerts-acts"));
 function placeActs() {
   const acts = $("#alerts-acts"), card = $("#alerts-root .vpn-card");
-  if (!PHONE.matches) { if (card) card.querySelector(".vpn-head").append(acts); else homeActs(); }
+  if (!PHONE.matches) {
+    const head = card && card.querySelector(".vpn-head"), desk = card && card.querySelector(".wd-desk-acts");
+    if (head) head.append(acts); else if (desk) desk.append(acts); else homeActs();
+  }
   else if (card) card.insertBefore(acts, card.querySelector(".wd-topic"));
   else $("#alerts-root").append(acts);
 }
-PHONE.addEventListener("change", placeActs);
+// The card's layout differs between a phone and a computer, so draw it again when that changes
+PHONE.addEventListener("change", () => { if (lastW && $("#alerts-root").childElementCount) render(lastW); else placeActs(); });
 
 function buttons() {
   const box = $("#alerts-acts");
@@ -179,7 +183,46 @@ export function todayLine(tally, nowOk = false) {
   return t.failed ? `Today: ${checks}, ${t.failed} failed.` : n === 1 ? "Today: 1 check, passed." : `Today: ${checks}, all passed.`;
 }
 
+// One row of the phone card: label left, value right, a note under the value (lines on their own rows)
+function statRow(label, value, tone, ...sub) {
+  return h("div", { class: "stat" }, h("div", { class: "ver-label", text: label }),
+    h("div", { class: "stat-value" + (tone ? " " + tone : ""), text: value }),
+    h("div", { class: "ver-sub" }, ...sub.filter(Boolean).flatMap((t, i) => (i ? [h("br"), t] : [t]))));
+}
+
+// "No failures today", or how many there were (it has passed again since)
+function todayFails(tally, failingNow = false) {
+  const d = new Date();
+  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const t = (tally || []).find((x) => x.day === key);
+  if (!t) return "";
+  const n = `${t.failed} failure${t.failed === 1 ? "" : "s"}`;
+  // Failing now: how many today (the reasons are on Activity); passing again: how many were earlier
+  return failingNow ? (t.failed ? `${n} today` : "") : t.failed ? `${n} earlier` : "No failures today";
+}
+
+function phoneStats(w, chk, passed, warns) {
+  const failed = w.running && !passed && !chk.starting && !!chk.result;
+  const sites = (w.watch_rows || []).filter((r) => r.host).length, other = w.watch_rows.length - sites;
+  const system = w.watch_rows.filter((r) => !r.host && r.name === "Disk space").length, services = other - system;
+  const kind = services && system ? "service & system" : services ? "service" : "system";
+  const when = chk.at ? new Date(chk.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return [h("div", { class: "stat-grid" },
+    statRow("Watchdog", w.running ? "Running" : "Stopped", w.running ? "ok" : "",
+      w.running ? `Checks every ${w.every_min} min` : "No checks running"),
+    statRow("Last check", chk.at ? ago(chk.at).replace(/^./, (c) => c.toUpperCase()) : chk.starting ? "Running now" : "None yet", "", when),
+    statRow("Result", !w.running ? "Stopped" : failed ? "Failed" : passed ? "All passed" : "—", failed ? "warn" : passed ? "ok" : "",
+      failed ? todayFails(w.tally, true) || "See Activity" : "", failed && w.alert_state === "down" ? "Alert sent" : "", ...(passed && warns.length ? [warns.length === 1 ? warns[0].replace(/^./, (c) => c.toUpperCase()) : `${warns.length} warnings`] : []),
+      // A computer's row has a note under every value: today's failures, so it matches its neighbours
+      !PHONE.matches && passed ? todayFails(w.tally) : ""),
+    // One line under the sites: their certificates (a Cloudflare Tunnel setup has none to check), services, system
+    statRow("Checks", sites ? `${sites} site${sites === 1 ? "" : "s"}` : `${other} ${kind} check${other === 1 ? "" : "s"}`, "",
+      sites ? [!w.cert_note ? `${sites} cert${sites === 1 ? "" : "s"}` : "", services ? `${services} service${services === 1 ? "" : "s"}` : "",
+        system ? `${system} system` : ""].filter(Boolean).join(", ") : ""))];
+}
+
 function render(w) {
+  lastW = w;
   const box = $("#alerts-root");
   homeActs();
   clear(box);
@@ -199,18 +242,33 @@ function render(w) {
   const result = !w.running ? "No checks while stopped" : chk.starting ? "Started. The first check is running."
     : passed ? "All checks passed" : chk.result.replace(/^FAIL:\s*/, "") || "No check yet";
 
-  const card = h("div", { class: "panel vpn-card" },
+  // The card is laid out like the Overview's Phone alerts card: Watchdog, Last check, Result and Checks, a row
+  // each on a phone (label left, value and note right) and four across on a computer (see .wd-stats). Only a
+  // panel that sends no list of checks keeps the old header and columns.
+  const rows = w.watch_rows || [];
+  const phoneRows = rows.length;
+  const top = phoneRows ? phoneStats(w, chk, passed, warns) : [
     h("div", { class: "vpn-head" },
       h("div", { class: "vpn-state" }, h("span", { class: "lamp", dataset: { s: lamp }, "aria-hidden": "true" }), h("span", { text: word })),
       chk.at && w.running ? h("span", { class: "vpn-checked", text: `Checked ${ago(chk.at)}` }) : null),
     h("div", { class: "vpn-grid wd-grid" },
       cell("Last check", h("span", { class: passed || !w.running || chk.starting ? "" : "wd-fail", text: result })),
       watchCell(w.watches, w.cert_sites, w.cert_note || "", w.watch_rows),
-      cell("How often", `Every ${w.every_min} min, alert after ${w.threshold} ${w.threshold === 1 ? "fail" : "fails"}`)),
-    h("div", { class: "wd-days-row" },
-      h("div", {}, h("div", { class: "vpn-label", text: "Last 14 days" }), days(w.tally, w.running && passed)),
-      h("div", { class: "wd-today-wrap" }, h("span", { class: "dim wd-today", text: todayLine(w.tally, w.running && passed) }),
-        (w.tally || []).length ? resetBtn() : null)),
+      cell("How often", `Every ${w.every_min} min, alert after ${w.threshold} ${w.threshold === 1 ? "fail" : "fails"}`))];
+  const card = h("div", { class: "panel vpn-card" + (phoneRows ? " wd-stats" : "") },
+    ...top,
+    // A computer: the strip with today's line and Reset under it at the left, Stop watchdog and Send test
+    // alert at the right (placeActs), as on the Overview
+    !PHONE.matches && phoneRows
+      ? h("div", { class: "wd-days-row wd-days-desk" },
+        h("div", {}, h("div", { class: "vpn-label", text: "Last 14 days" }), days(w.tally, w.running && passed),
+          h("div", { class: "dim wd-today", text: todayLine(w.tally, w.running && passed) })),
+        // Reset, Stop watchdog and Send test alert together at the right (placeActs adds the last two)
+        h("div", { class: "wd-desk-acts" }, (w.tally || []).length ? resetBtn() : null))
+      : h("div", { class: "wd-days-row" },
+        h("div", {}, h("div", { class: "vpn-label", text: "Last 14 days" }), days(w.tally, w.running && passed)),
+        h("div", { class: "wd-today-wrap" }, h("span", { class: "dim wd-today", text: todayLine(w.tally, w.running && passed) }),
+          (w.tally || []).length ? resetBtn() : null)),
     h("div", { class: "vpn-card-acts wd-topic" },
       h("div", { class: "wd-topic-what" }, h("span", { class: "vpn-label", text: "Alert topic" }),
         h("span", { class: "mono", text: w.topic || "none" })),

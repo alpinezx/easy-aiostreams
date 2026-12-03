@@ -975,7 +975,7 @@ function side(st) {
     const go = chev();
     go.classList.add("go-chev");
     next.firstChild.textContent = "";
-    next.firstChild.append(h("a", { class: "stat-link", href: "#maint", title: "Scheduled server reboot, on the Maintenance page" }, "Next reboot", go));
+    next.firstChild.append(h("a", { class: "stat-link", href: "#maint", title: "Scheduled reboot, on the Maintenance page" }, "Next reboot", go));
     grid.append(next);
   }
   // The newest backup, any kind, and the schedule, only while scheduled backups are on; amber when the

@@ -73,7 +73,7 @@ The pages are icons down the left; point at one to see its name. On a phone they
 - **Scheduled backups keep the newest 7 scheduled ones.** Backups you make yourself, ones made before an update, and locked ones are never removed.
 - **Install updates** and **Set limits** on the Maintenance page restart every container for a few seconds, the panel included. The job carries on, and the page reconnects by itself.
 - **List updates**, beside Install updates, shows which system packages are waiting and their versions, security ones marked, with those still phasing in listed apart. It only lists them: nothing is installed.
-- **Scheduled server reboot** on the Maintenance page restarts the server at a set time, either only when an update needs it (a new kernel, say) or every time. It's off until you pick one, never runs during a backup or an update, and Phone alerts says the restart was planned. The same card shows whether the server's clock is in sync and lets you change its time zone; scheduled backups and reboots go by it.
+- **Scheduled reboot** on the Maintenance page restarts the server at a set time, either only when an update needs it (a new kernel, say) or every time. It's off until you pick one, never runs during a backup or an update, and Phone alerts says the restart was planned. The same card shows whether the server's clock is in sync and lets you change its time zone; scheduled backups and reboots go by it.
 
 ---
 
