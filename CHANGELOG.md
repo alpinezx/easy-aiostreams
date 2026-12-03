@@ -4,9 +4,9 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 3 December 2026
 
-- The Phone alerts page is laid out like the Overview's card: Watchdog, Last check, Result and Checks across the top (one to a line on a phone), then the 14 days. Result says how many checks failed today and Activity has the reasons; Checks counts sites, certificates, services and system checks. (Panel 1.74.0)
-- Scheduled server reboot is now Scheduled reboot, and on a phone its folded card (and Scheduled backups') says Daily or Weekly instead of On. The VPN page's status dot is gone: the word Connected is green instead. (Panel 1.74.0)
-- **Docs:** The Phone alerts, Maintenance and VPN screenshots show the new look. (Panel 1.74.0)
+- The Phone alerts page is laid out like the Overview's card: Watchdog, Last check, Result and Checks across the top (one to a line on a phone), then the 14 days. Result says how many checks failed today and Activity has the reasons; Checks counts sites, certificates, services and system checks. (Panel 1.74.0, [#254](https://github.com/alpinezx/easy-aiostreams/pull/254))
+- Scheduled server reboot is now Scheduled reboot, and on a phone its folded card (and Scheduled backups') says Daily or Weekly instead of On. The VPN page's status dot is gone: the word Connected is green instead. (Panel 1.74.0, [#254](https://github.com/alpinezx/easy-aiostreams/pull/254))
+- **Docs:** The Phone alerts, Maintenance and VPN screenshots show the new look. (Panel 1.74.0, [#254](https://github.com/alpinezx/easy-aiostreams/pull/254))
 
 ## 2 December 2026
 
