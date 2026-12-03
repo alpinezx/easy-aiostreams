@@ -307,8 +307,8 @@ function restart(r) {
     setBtn.disabled = mode.disabled = true;
     try {
       const n = await api("/api/restart-schedule", { method: "PUT", body: JSON.stringify(body) });
-      toast(n.mode === "off" ? "Scheduled server reboot: off."
-        : `Scheduled server reboot: ${n.mode === "always" ? "always" : "when needed"}, ${n.every === "daily" ? `daily at ${n.time}` : `${DAYS[n.day - 1]}s at ${n.time}`}.`);
+      toast(n.mode === "off" ? "Scheduled reboot: off."
+        : `Scheduled reboot: ${n.mode === "always" ? "always" : "when needed"}, ${n.every === "daily" ? `daily at ${n.time}` : `${DAYS[n.day - 1]}s at ${n.time}`}.`);
       rs = n;
     } catch (e) { toast(e.message || "Couldn't save it.", true); }
     render(true);
@@ -351,7 +351,7 @@ function restart(r) {
     // backups: folded until opened, remembered per browser. A clock out of sync or a warning still shows.
     const cardEl = h("section", { class: "panel maint-card rs-list " + (phone ? "rs-phone" : "rs-desk") + (phone && !rebootOpen ? " folded" : ""),
       oninput: () => { editing = true; }, onchange: () => { editing = true; } });
-    let head = h("div", { class: "card-head" }, h("h3", { text: "Scheduled server reboot" }));
+    let head = h("div", { class: "card-head" }, h("h3", { text: "Scheduled reboot" }));
     if (phone) {
       const chev = h("span", { class: "path-chev", "aria-hidden": "true" });
       chev.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
@@ -360,8 +360,9 @@ function restart(r) {
         try { localStorage.setItem("aios.rebootOpen", rebootOpen ? "1" : "0"); } catch (_) {}
         cardEl.classList.toggle("folded", !rebootOpen);
         tog.setAttribute("aria-expanded", String(rebootOpen));
-      } }, "Scheduled server reboot", chev);
-      head = h("div", { class: "card-head sched-head" }, h("h3", {}, tog), h("span", { class: "rs-word sched-fold-word " + word[1], text: word[0] }));
+      } }, "Scheduled reboot", chev);
+      head = h("div", { class: "card-head sched-head" }, h("h3", {}, tog), h("span", { class: "rs-word sched-fold-word " + word[1],
+        text: word[0] === "On" ? (r.every === "daily" ? "Daily" : "Weekly") : word[0] }));
     }
     const clockBlk = h("div", { class: "rs-block" },
       h("div", { class: "rs-line" }, h("span", { class: "ver-label", text: "Clock" }), h("span", { class: "rs-word " + clock[1], text: clock[0],

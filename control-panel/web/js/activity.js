@@ -551,7 +551,8 @@ async function showSchedule() {
       card.classList.toggle("folded", !schedOpen);
       tog.setAttribute("aria-expanded", String(schedOpen));
     } }, "Scheduled backups", chev());
-    title = h("div", { class: "sched-head" }, h("h3", {}, tog), h("span", { class: "rs-word sched-fold-word " + word[1], text: word[0] }));
+    title = h("div", { class: "sched-head" }, h("h3", {}, tog), h("span", { class: "rs-word sched-fold-word " + word[1],
+      text: word[0] === "On" ? (s.every === "daily" ? "Daily" : "Weekly") : word[0] }));
   }
   box.append(card);
   card.append(
