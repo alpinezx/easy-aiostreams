@@ -127,6 +127,11 @@ export async function api(path, opts = {}) {
   return res.json();
 }
 
+// "a", "a and b", "a, b and c"
+export function andList(items) {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
+}
+
 // A greyed-out button that still answers a tap: it says why in a toast (a phone has no hover for the
 // tooltip). The same words on every device, toast and tooltip alike; it stays 7 s, as it's often two
 // sentences. A capture listener, so the button's own onclick never runs while it's greyed.

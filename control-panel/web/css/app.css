@@ -1361,6 +1361,8 @@ a.md-link, .ln.job-before a, .rel-gh a, .drawer-foot a { text-decoration: none; 
 .lg-levels button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .lg-levels button[data-lv="warn"][aria-pressed="true"] { color: var(--warn); }
 .lg-levels button[data-lv="error"][aria-pressed="true"] { color: var(--bad); }
+.lg-levels button[data-st="warn"][aria-pressed="true"] { color: var(--warn); }
+.lg-levels button[data-st="bad"][aria-pressed="true"] { color: var(--bad); }
 /* NOISE in the grey of the lines it picks out */
 .lg-levels button[data-lv="noise"][aria-pressed="true"] { border-color: var(--dim); background: var(--hover); color: var(--text); }
 .lg-toggles .sw:has(input:disabled) { opacity: .45; cursor: default; }

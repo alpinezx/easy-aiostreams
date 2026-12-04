@@ -1,6 +1,6 @@
 // The Scripts tab: the stack's setup scripts, whether each is on this server and matches
 // GitHub's main, and the commands to run or update them over SSH.
-import { $, h, api, clear, toast, ago, extIcon, greyed } from "./util.js";
+import { $, h, api, clear, toast, ago, extIcon, greyed, andList } from "./util.js";
 import { ask } from "./actions.js";
 import { openChangelog } from "./releases.js";
 
@@ -366,17 +366,17 @@ const removeOff = (why) => greyed(h("button", { class: "btn small quiet rm-off",
 // Update replaces the script here with GitHub's main copy, checked before anything changes.
 // The command is still offered, for anyone who'd rather run it over SSH.
 async function updateScript(x, cmd) {
-  const files = [x.file, ...(UPDATE_WITH[x.id] || [])].join(" and ");
+  const files = [x.file, ...(UPDATE_WITH[x.id] || [])];
   const copy = h("button", { class: "btn small quiet", type: "button", text: "Copy the command instead", onclick: async () => {
     try { await navigator.clipboard.writeText(cmd); toast("Copied. Paste it into an SSH session."); } catch (_) { toast(cmd); }
   } });
   const ok = await ask({ title: `Update ${x.label}?`, confirmLabel: "Update",
-    body: `Replaces ${files} with GitHub's newest copy (${(cmp && cmp.branch) || "main"} branch). It's checked first, so a failed download changes nothing.`,
+    body: `Replaces ${andList(files)} with GitHub's newest copy (${(cmp && cmp.branch) || "main"} branch). It's checked first, so a failed download changes nothing.`,
     options: { el: h("div", { class: "opts upd-opts" }, copy), read: () => true } });
   if (!ok) return;
   try {
     const r = await api(`/api/scripts/${encodeURIComponent(x.id)}/update`, { method: "POST" });
-    toast(`Updated ${r.updated.join(" and ")}.` + (r.note ? ` ${r.note}` : ""), false);
+    toast(`Updated ${andList(r.updated)}.` + (r.note ? ` ${r.note}` : ""), false);
     await loadCompare(false);
     show(await api("/api/status?bg=1"));
   } catch (e) { toast(e.message || "Couldn't update it.", true); }
@@ -411,7 +411,7 @@ function render() {
   const fetchTo = (f) => asUser ? `sudo sh -c 'cd ${dir} && ${fetchCmd(f)}'` : `cd ${dir} && ${fetchCmd(f)}`;
   const updateOf = (x) => {
     const files = [x.file, ...(UPDATE_WITH[x.id] || [])];
-    return `${files.map(fetchTo).join(" && ")} && echo "Updated ${files.join(" and ")}"`;
+    return `${files.map(fetchTo).join(" && ")} && echo "Updated ${andList(files)}"`;
   };
   const rowOf = (x) => x.present
     ? row(x, `sudo bash ${dir}/${x.file}`, updateOf(x))

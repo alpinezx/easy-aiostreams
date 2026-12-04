@@ -1,4 +1,4 @@
-import { $, h, clear, api, ago, toast, greyed } from "./util.js";
+import { $, h, clear, api, ago, toast, greyed, andList } from "./util.js";
 import { runAction, ask } from "./actions.js";
 import { behind } from "./releases.js";
 
@@ -338,7 +338,7 @@ function cell(label, value, mono, tone) {
 function dnsCell(d) {
   if (!d || d.state === "unknown") return null;
   if (d.state === "plain") return cell("DNS", "Not encrypted", false, "warn");
-  return cell("DNS", `Encrypted, ${d.via.join(" and ")}`, false, "ok");
+  return cell("DNS", `Encrypted, ${andList(d.via)}`, false, "ok");
 }
 
 // Which add-ons go through the VPN. AIOStreams always does; each add-on set up
