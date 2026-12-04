@@ -273,6 +273,19 @@ def test_clearing_activity_keeps_the_log_alerts_quiet_windows(client):
     assert any(a <= job["started"] and job["ended"] <= b for a, b in main.Jobs().spans)   # read back from the file
 
 
+def test_dpkg_progress_lines_are_dropped_but_nothing_else():
+    from app.stack import clean_line
+    for noise in ["(Reading database ... ", "(Reading database ... 5%", "(Reading database ... 100%\n",
+                  "  (Reading database ... 45%  "]:
+        assert clean_line(noise) is None, noise
+    for keep in ["(Reading database ... 133545 files and directories currently installed.)",
+                 "dpkg: error processing package perl-base (--configure):",
+                 "E: Sub-process /usr/bin/dpkg returned an error code (1)",
+                 "W: (Reading database ... 5%) looked odd", "Unpacking perl (5.40.1-7ubuntu0.5) ...",
+                 "Errors were encountered while processing:", ""]:
+        assert clean_line(keep) == keep, keep
+
+
 def test_remove_one_activity_entry(client):
     from app import main
     login(client)
