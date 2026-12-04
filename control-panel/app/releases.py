@@ -20,6 +20,8 @@ MEDIAFLOW_URL = "https://api.github.com/repos/mhdzumair/MediaFlow-Proxy-Light/re
 GLUETUN_URL = "https://api.github.com/repos/qdm12/gluetun/releases"
 CADDY_URL = "https://api.github.com/repos/caddyserver/caddy/releases"
 CLOUDFLARED_URL = "https://api.github.com/repos/cloudflare/cloudflared/releases"
+# cloudflared's GitHub releases hold only a checksum list; what changed is in this file, a section per version
+CLOUDFLARED_NOTES = "https://raw.githubusercontent.com/cloudflare/cloudflared/master/RELEASE_NOTES"
 FRESH = 3 * 3600
 RETRY = 10 * 60
 MAX_PAGES = 5
@@ -114,7 +116,42 @@ def _fetch(channel: str) -> list[dict]:
         if len(found) >= KEEP or 'rel="next"' not in r.headers.get("link", ""):
             break
     found.sort(key=lambda x: _key(x["tag"], channel), reverse=True)
-    return found[:KEEP]
+    found = found[:KEEP]
+    if channel == "cloudflared":
+        _add_cloudflared_notes(found)
+    return found
+
+
+_NOTES_VERSION = re.compile(r"^\d{4}\.\d{1,2}\.\d+$")
+_NOTES_DATE = re.compile(r"^- \d{4}-\d\d-\d\d\s+")
+
+
+def cloudflared_notes(text: str) -> dict[str, str]:
+    """RELEASE_NOTES as {version: bullet list}: a version on a line of its own, then its dated lines."""
+    out: dict[str, list[str]] = {}
+    cur = None
+    for line in text.splitlines():
+        line = line.strip()
+        if _NOTES_VERSION.match(line):
+            cur = out.setdefault(line, [])
+        elif cur is not None and line.startswith("- "):
+            cur.append(_NOTES_DATE.sub("- ", line))
+    return {v: "\n".join(lines) for v, lines in out.items() if lines}
+
+
+def _add_cloudflared_notes(found: list[dict]) -> None:
+    # Best effort: if the file can't be had, a release keeps the text GitHub gave it
+    try:
+        r = requests.get(CLOUDFLARED_NOTES, timeout=10, headers={"User-Agent": "easy-aiostreams-panel"})
+        if not r.ok:
+            return
+        r.encoding = "utf-8"   # raw files can come without a charset
+        notes = cloudflared_notes(r.text)
+    except Exception:
+        return
+    for rel in found:
+        if rel["tag"] in notes:
+            rel["body"] = notes[rel["tag"]][:BODY_MAX]
 
 
 def get(channel: str = "stable") -> dict:
