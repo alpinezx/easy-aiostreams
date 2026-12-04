@@ -123,10 +123,13 @@ async function checkAll() {
 // there's a newer version.
 function panelRow(cmd) {
   const v = ver || {};
-  // No chips, so the row looks like any other: a newer panel is the lit Update button, a failed check is an amber
-  // toast, and an update under way (started elsewhere) is a toast too (syncUpdateToast)
+  // No chips, so the row looks like any other: a newer panel is amber words like "Differs from GitHub" on the
+  // script rows (beside the name on a computer, under it on a phone) and the lit Update button, a failed check is
+  // an amber toast, and an update under way (started elsewhere) is a toast too (syncUpdateToast)
+  const newer = v.newer && !v.running
+    ? h("span", { class: "sdot-word", "data-s": "warn", text: `${v.latest} available`, title: `Control panel ${v.latest} is available. Update installs it.` }) : null;
   return h("li", {},
-    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", h("span", { class: "lbl-brk", "aria-hidden": "true" })),
+    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", newer ? h("span", { class: "lbl-brk", "aria-hidden": "true" }) : null, newer),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
       // Always there, like AIOStreams' row: its words in the link colour when a newer panel is out, plain
