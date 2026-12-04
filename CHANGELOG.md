@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 4 December 2026
 
+- When a newer control panel is out, its row on Scripts says so in amber words, for example v1.75.0 available, like Differs from GitHub on the script rows, next to the lit Update button. (Panel 1.74.2, [#256](https://github.com/alpinezx/easy-aiostreams/pull/256))
 - On a phone, the Phone alerts card is tighter, with less empty space above Watchdog and above the 14 days, and the bin on each Activity entry sits at the top right, level with the time, so the text under it has the full width. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
 - The Control panel row on Scripts has no chips any more, so it looks like the other rows. A newer panel shows only the lit Update button, a failed check says so in an amber toast, and an update running from elsewhere shows an Updating toast until it is over. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
 - Check now on Maintenance shows a Checking for updates toast until apt answers, so a slow check doesn't look hung. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))

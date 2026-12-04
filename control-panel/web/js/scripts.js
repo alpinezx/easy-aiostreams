@@ -70,7 +70,7 @@ export function versionChip(current) {
   chip.className = "chip ver-chip" + (newer ? " warn" : "");
   // Kept short: the rail is narrow. The tooltip and the Scripts tab name the new version.
   chip.textContent = newer ? `v${cur} ↑` : `v${cur}`;
-  chip.title = newer ? `Control panel ${ver.latest} is available. Update it on the Scripts tab.` : "The control panel's version. Updates are on the Scripts tab.";
+  chip.title = newer ? `Control panel v${ver.latest} is available. Update it on the Scripts tab.` : "The control panel's version. Updates are on the Scripts tab.";
 }
 
 // The note at the top of the page: when GitHub was last asked and the panel's last update. Check now
@@ -114,7 +114,7 @@ async function checkAll() {
   const problem = (ver && ver.error) || (cmp && cmp.error);
   if (problem) { toast(`Couldn't check. ${problem}`, "warn"); return; }
   const n = ((last && last.status && last.status.scripts) || []).filter((x) => x.present && differs(x)).length;
-  const found = [ver && ver.newer ? `Control panel ${ver.latest} is available` : "",
+  const found = [ver && ver.newer ? `Control panel v${ver.latest} is available` : "",
     n ? `${n === 1 ? "A script differs" : `${n} scripts differ`} from GitHub` : ""].filter(Boolean);
   toast(found.length ? `${found.join(". ")}.` : "Everything matches GitHub.");
 }
@@ -123,16 +123,19 @@ async function checkAll() {
 // there's a newer version.
 function panelRow(cmd) {
   const v = ver || {};
-  // No chips, so the row looks like any other: a newer panel is the lit Update button, a failed check is an amber
-  // toast, and an update under way (started elsewhere) is a toast too (syncUpdateToast)
+  // No chips, so the row looks like any other: a newer panel is amber words like "Differs from GitHub" on the
+  // script rows (beside the name on a computer, under it on a phone) and the lit Update button, a failed check is
+  // an amber toast, and an update under way (started elsewhere) is a toast too (syncUpdateToast)
+  const newer = v.newer && !v.running
+    ? h("span", { class: "sdot-word", "data-s": "warn", text: `v${v.latest} available`, title: `Control panel v${v.latest} is available. Update installs it.` }) : null;
   return h("li", {},
-    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", h("span", { class: "lbl-brk", "aria-hidden": "true" })),
+    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", newer ? h("span", { class: "lbl-brk", "aria-hidden": "true" }) : null, newer),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
       // Always there, like AIOStreams' row: its words in the link colour when a newer panel is out, plain
       // otherwise (it then just says there's nothing to do), greyed while an update runs
       v.newer && !v.running ? h("button", { class: "btn small upd-new", type: "button", text: "Update",
-          title: `Update the control panel to ${v.latest}`, onclick: () => updatePanel(v) })
+          title: `Update the control panel to v${v.latest}`, onclick: () => updatePanel(v) })
         : ((b) => (v.latest && !v.running ? greyed(b, `Control panel v${v.current} is up to date. Nothing to do.`) : b))(
           h("button", { class: "btn small", type: "button", text: "Update", disabled: !!v.running,
           title: "Update the control panel when a newer version is out", onclick: () => panelUpToDate(v) })),
@@ -168,7 +171,7 @@ function panelUpToDate(v) {
 }
 
 async function updatePanel(v) {
-  const ok = await ask({ title: `Update the control panel to ${v.latest}?`, confirmLabel: "Update",
+  const ok = await ask({ title: `Update the control panel to v${v.latest}?`, confirmLabel: "Update",
     body: "It downloads the new version from GitHub and rebuilds the panel. The panel is away for about a minute and this page reloads by itself. AIOStreams and your add-ons aren't touched." });
   if (!ok) return;
   let res;
