@@ -4,11 +4,11 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 4 December 2026
 
-- **Fixed:** Lists of three or more read "a, b and c" in the Scripts update message and confirmation. (Panel 1.74.3)
-- **Fixed:** Caddy and Cloudflare say "Failed updates are rolled back". (Panel 1.74.3)
-- **Fixed:** The Scheduled reboot card ends with "Never during a backup or update." (Panel 1.74.3)
-- **Fixed:** WARN and ERROR chips on Activity are amber and red, as on Logs. (Panel 1.74.3)
-- **Fixed:** Install updates output no longer fills with dpkg's progress counter. (Panel 1.74.3)
+- **Fixed:** Lists of three or more read "a, b and c" in the Scripts update message and confirmation. (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
+- **Fixed:** Caddy and Cloudflare say "Failed updates are rolled back". (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
+- **Fixed:** The Scheduled reboot card ends with "Never during a backup or update." (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
+- **Fixed:** WARN and ERROR chips on Activity are amber and red, as on Logs. (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
+- **Fixed:** Install updates output no longer fills with dpkg's progress counter. (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
 - Scripts shows a newer control panel in amber, e.g. "v1.75.0 available". (Panel 1.74.2, [#256](https://github.com/alpinezx/easy-aiostreams/pull/256))
 - Phone: the Phone alerts card is tighter, and the bin on each Activity entry moved to the top right. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
 - The Control panel row on Scripts no longer shows chips. A newer panel shows only the lit Update button. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
