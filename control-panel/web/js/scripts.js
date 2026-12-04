@@ -38,6 +38,15 @@ function warnIfFailed() {
   toast(`Couldn't check. ${ver.error}`, "warn");
 }
 
+// An update that is running but wasn't started from this page (this page's own shows its overlay): a toast, like
+// Maintenance's Check now, kept until the update is over
+let updToast = null;
+function syncUpdateToast() {
+  const on = !!(ver && ver.running) && !document.querySelector(".veil");
+  if (on && !updToast) updToast = toast("Updating the control panel. This can take a while.", false, 15 * 60 * 1000);
+  else if (!on && updToast) { updToast.remove(); updToast = null; }
+}
+
 export async function loadPanelVersion(force) {
   verLoading = true;
   if (last) render();
@@ -47,6 +56,7 @@ export async function loadPanelVersion(force) {
   if (!ver.error) failToasted = false;
   versionChip();
   if (last) { render(); warnIfFailed(); }
+  syncUpdateToast();
   // An update still running (started elsewhere, or just ending): ask again until it's over
   if (ver && ver.running) { clearTimeout(verRecheck); verRecheck = setTimeout(() => loadPanelVersion(false), 3000); }
 }
@@ -113,16 +123,10 @@ async function checkAll() {
 // there's a newer version.
 function panelRow(cmd) {
   const v = ver || {};
-  let state;
-  // Still checking (the first look when the page opens, a second or so): nothing yet, the row just fills in
-  if (verLoading && !ver) state = null;
-  else if (v.running) state = h("span", { class: "chip warn small-chip", text: "Updating…" });
-  // A newer panel: no chip, the lit Update button says so (the version is in its tooltip and Check now's note)
-  else if (v.newer) state = null;
-  // Up to date, or couldn't check (an amber toast says that): no chip, so the row looks like any other
+  // No chips, so the row looks like any other: a newer panel is the lit Update button, a failed check is an amber
+  // toast, and an update under way (started elsewhere) is a toast too (syncUpdateToast)
   return h("li", {},
-    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", h("span", { class: "lbl-brk", "aria-hidden": "true" }),
-      state ? h("span", { class: "cmd-chips" }, state) : null),
+    h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", h("span", { class: "lbl-brk", "aria-hidden": "true" })),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
       // Always there, like AIOStreams' row: its words in the link colour when a newer panel is out, plain
