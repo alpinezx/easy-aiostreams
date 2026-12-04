@@ -4,7 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 4 December 2026
 
-- **Docs:** The README no longer carries the note about moving the install folder to `/opt/aiostreams`.
+- **Docs:** The README no longer carries the note about moving the install folder to `/opt/aiostreams`. ([#259](https://github.com/alpinezx/easy-aiostreams/pull/259))
 - **Fixed:** Cloudflare's release list shows what changed in each version, not a list of checksums. (Panel 1.74.4, [#258](https://github.com/alpinezx/easy-aiostreams/pull/258))
 - **Fixed:** Lists of three or more read "a, b and c" in the Scripts update message and confirmation. (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
 - **Fixed:** Caddy and Cloudflare say "Failed updates are rolled back". (Panel 1.74.3, [#257](https://github.com/alpinezx/easy-aiostreams/pull/257))
