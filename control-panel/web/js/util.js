@@ -150,7 +150,8 @@ export function toast(text, bad = false, ms = 0) {
   // One line when it fits. Otherwise the sentence split above, and each line keeps its last two words (and a pair of
   // times) together so nothing ends on one stray word or splits "04:00 or 20:57"
   const whole = text.charAt(0).toUpperCase() + text.slice(1);
-  const t = h("div", { class: "toast" + (bad ? " bad" : ""), text: whole });
+  // bad: true for red, "warn" for amber (a check that couldn't be done, not a failure)
+  const t = h("div", { class: "toast" + (bad === "warn" ? " warn" : bad ? " bad" : ""), text: whole });
   t.style.whiteSpace = "nowrap";
   const box = $("#toasts");
   box.append(t);
@@ -166,4 +167,5 @@ export function toast(text, bad = false, ms = 0) {
     t.textContent = lines.map(l => l.replace(/(\d\d:\d\d) or (\d\d:\d\d)/, "$1\u00a0or\u00a0$2").replace(/\s+(\S+)$/, "\u00a0$1")).join("\n");
   } else t.style.whiteSpace = "";
   setTimeout(() => t.remove(), ms || (bad ? 7000 : 4000));
+  return t;   // a caller that waits on something long keeps it to remove when the wait is over
 }

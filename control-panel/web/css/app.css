@@ -1156,13 +1156,14 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
 /* Phones: every row has the dot, time and group line on top (above), what happened under it from the left edge,
    the bin beside its last line */
 @media (max-width: 720px) {
-  #jobs .item.job.act-ln { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h h" "w x";
+  #jobs .item.job.act-ln { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h x" "w w";
     column-gap: 0; row-gap: 3px; align-items: center; padding: 11px 12px; }
   #jobs .item.job.act-ln > .lg-dot, #jobs .item.job.act-ln > .act-sub { display: none; }
   #jobs .item.job.act-ln > .act-head { grid-area: h; display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #jobs .item.job.act-ln > .job-open { grid-area: w; text-align: left; white-space: normal; max-width: none; }
-  /* the bin always bottom right, level with the text's last line (never in the middle of a long text) */
-  #jobs .item.job.act-ln > .btn.job-x { grid-area: x; align-self: end; margin: -9px -13.5px -7px 8px; }   /* -13.5px: a little closer to the card's edge */
+  /* the bin always top right, level with the dot, time and group line: it has a column of its own, so that line
+     (which ends in "…" when it is too long) and the text under it never run into it */
+  #jobs .item.job.act-ln > .btn.job-x { grid-area: x; align-self: center; margin: -9px -13.5px -9px 8px; }   /* -13.5px: a little closer to the card's edge */
 }
 #dialog .wd-topic-err, .wd-topic-err { margin: -4px 0 0; color: var(--warn); font-size: .88rem; }
 .wd-topic-how { font-size: .88rem; margin: 0; }
@@ -1626,6 +1627,7 @@ html.still *, html.still *::after { animation: none !important; transition: none
 .toasts { position: fixed; z-index: 60; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; gap: 8px; width: min(420px, calc(100vw - 32px)); pointer-events: none; }
 .toast { background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 10px; padding: 11px 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); pointer-events: auto; }
 .toast.bad { border-left-color: var(--bad); }
+.toast.warn { border-left-color: var(--warn); color: var(--warn); }
 /* On phones the drawer fills the screen: while Edit's drawer is open the toasts sit above its foot, so Reset to default and Done stay in view. Desktop's drawer is at the side, so they stay put. */
 @media (max-width: 720px) { body:has(.lay-drawer:not([hidden])) .toasts { bottom: 96px; } }
 @media (min-width: 721px) { .toasts { left: calc(50% + var(--rail) / 2); } }
@@ -1760,10 +1762,6 @@ html:has(> body.bare) { scrollbar-gutter: auto; }
 .scripts-acts { margin-left: auto; display: flex; }
 .scripts-acts:empty { display: none; }
 .scripts-status p { margin: 0; font-size: .9rem; }
-@media (max-width: 720px) {
-  /* The panel's version and Up to date at the right end of its line, level with the buttons' end */
-  .cmd-label .pr-ver { margin-left: auto; }
-}
 .scripts-status details { min-width: 0; }
 .scripts-status details summary { cursor: pointer; font-size: .88rem; color: var(--dim); }
 .scripts-status pre { margin: 8px 0 0; max-height: 260px; overflow: auto; padding: 10px 12px; background: var(--sunk); border-radius: 8px; font-family: var(--mono); font-size: .78rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
@@ -2999,6 +2997,11 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
   #view-alerts .vpn-card > .vpn-acts .btn:last-child { margin-right: 0; }
   #view-alerts .vpn-card > .vpn-acts + .vpn-card-acts { margin-top: 10px; padding-top: 0; border-top: 0; }
   #view-vpn #vpn-root > .vpn-acts, #view-alerts #alerts-root > .vpn-acts { display: flex; justify-content: space-between; margin-top: 12px; }
+  /* Phone alerts card, tighter: the first row sits right under the card's padding, and the days strip's line
+     is as far under the Checks note as the rows are from each other */
+  #view-alerts .vpn-card.wd-stats > .stat-grid { margin-top: 0; }
+  #view-alerts .vpn-card.wd-stats > .stat-grid > .stat:first-child { padding-top: 0; }
+  #view-alerts .vpn-card.wd-stats > .wd-days-row { margin-top: 0; }
 }
 /* VPN: Turn VPN off/on boxed, last in the card's buttons (bottom right; on phones the 2x2 grid's last cell, see
    btnicons.js ORDER); a row with nothing in it goes */

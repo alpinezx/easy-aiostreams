@@ -29,14 +29,24 @@ let cmp = null, cmpLoading = false, cmpAsked = false, last = null;
 // ---------------- the panel's own version and update ----------------
 let ver = null, verLoading = false, verRecheck = 0;
 
+// GitHub couldn't be reached: one amber toast on the Scripts page (the row has no chip for it), again only after
+// a check has worked or Check now has said so
+let failToasted = false;
+function warnIfFailed() {
+  if (failToasted || !ver || !ver.error || ver.latest) return;
+  failToasted = true;
+  toast(`Couldn't check. ${ver.error}`, "warn");
+}
+
 export async function loadPanelVersion(force) {
   verLoading = true;
   if (last) render();
   try { ver = await api(`/api/panel/version${force ? "?force=1" : ""}`); }
   catch (e) { ver = { ...(ver || {}), latest: null, newer: false, error: e.message }; }
   verLoading = false;
+  if (!ver.error) failToasted = false;
   versionChip();
-  if (last) render();
+  if (last) { render(); warnIfFailed(); }
   // An update still running (started elsewhere, or just ending): ask again until it's over
   if (ver && ver.running) { clearTimeout(verRecheck); verRecheck = setTimeout(() => loadPanelVersion(false), 3000); }
 }
@@ -89,9 +99,10 @@ function checkNow(status) {
 }
 
 async function checkAll() {
+  failToasted = true;   // this function says it itself, below
   await Promise.all([loadPanelVersion(true), loadCompare(true)]);
   const problem = (ver && ver.error) || (cmp && cmp.error);
-  if (problem) { toast(`Couldn't check. ${problem}`, true); return; }
+  if (problem) { toast(`Couldn't check. ${problem}`, "warn"); return; }
   const n = ((last && last.status && last.status.scripts) || []).filter((x) => x.present && differs(x)).length;
   const found = [ver && ver.newer ? `Control panel ${ver.latest} is available` : "",
     n ? `${n === 1 ? "A script differs" : `${n} scripts differ`} from GitHub` : ""].filter(Boolean);
@@ -103,14 +114,15 @@ async function checkAll() {
 function panelRow(cmd) {
   const v = ver || {};
   let state;
-  if (verLoading && !ver) state = h("span", { class: "chip small-chip", text: "Checking…" });
+  // Still checking (the first look when the page opens, a second or so): nothing yet, the row just fills in
+  if (verLoading && !ver) state = null;
   else if (v.running) state = h("span", { class: "chip warn small-chip", text: "Updating…" });
-  else if (v.newer) state = h("span", { class: "chip warn small-chip", text: `${v.latest} available` });
-  else if (v.latest) state = h("span", { class: "chip ok small-chip", text: "Up to date" });
-  else if (v.error) state = h("span", { class: "chip warn small-chip", title: v.error, text: "Couldn't check" });
+  // A newer panel: no chip, the lit Update button says so (the version is in its tooltip and Check now's note)
+  else if (v.newer) state = null;
+  // Up to date, or couldn't check (an amber toast says that): no chip, so the row looks like any other
   return h("li", {},
     h("span", { class: "cmd-label" }, sdot("ok", "Running"), "Control panel", h("span", { class: "lbl-brk", "aria-hidden": "true" }),
-      h("span", { class: "cmd-chips" }, v.current ? h("span", { class: "chip small-chip pr-ver", text: `v${v.current}` }) : null, state)),
+      state ? h("span", { class: "cmd-chips" }, state) : null),
     h("span", { class: "cmd-btns" },
       copyBtn("Copy", cmd, "Copied. Paste it into an SSH session.", cmd),
       // Always there, like AIOStreams' row: its words in the link colour when a newer panel is out, plain
@@ -282,6 +294,7 @@ export function show(status) {
   if (!cmpAsked) { cmpAsked = true; loadCompare(false); }
   if (!ver && !verLoading) loadPanelVersion(false);
   render();
+  warnIfFailed();
 }
 
 // Whether this row's script(s) differ from main: true, false, or null when it can't be told.

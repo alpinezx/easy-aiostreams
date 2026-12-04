@@ -2,6 +2,12 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 4 December 2026
+
+- On a phone, the Phone alerts card is tighter, with less empty space above Watchdog and above the 14 days, and the bin on each Activity entry sits at the top right, level with the time, so the text under it has the full width. (Panel 1.74.1)
+- The Control panel row on Scripts no longer shows its version or an Up to date chip, so it looks like the other rows. A newer panel shows only the lit Update button, and a failed check says so in an amber toast. (Panel 1.74.1)
+- Check now on Maintenance shows a Checking for updates toast until apt answers, so a slow check doesn't look hung. (Panel 1.74.1)
+
 ## 3 December 2026
 
 - The Phone alerts page is laid out like the Overview's card: Watchdog, Last check, Result and Checks across the top (one to a line on a phone), then the 14 days. Result says how many checks failed today and Activity has the reasons; Checks counts sites, certificates, services and system checks. (Panel 1.74.0, [#254](https://github.com/alpinezx/easy-aiostreams/pull/254))
