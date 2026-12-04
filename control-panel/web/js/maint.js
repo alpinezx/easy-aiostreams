@@ -170,11 +170,14 @@ async function checkNow() {
   // Redrawn only when no schedule or time zone is being edited (a forced redraw would throw that away);
   // otherwise the card catches up when the edit is saved or the page next refreshes
   if (!editing) render(true);
+  // apt can take a minute or more: say so, and keep saying it until it answers, so it doesn't look hung
+  const working = toast("Checking for updates. This can take a while.", false, 10 * 60 * 1000);
   try {
     const u = await api("/api/maintenance/check-updates", { method: "POST" });
+    working.remove();
     if (last) { last.updates = u; setMaint(last); }
     toast(u.count ? `${u.count} update${u.count === 1 ? "" : "s"} waiting.` : "Up to date.");
-  } catch (e) { toast(e.message || "Couldn't check.", true); }
+  } catch (e) { working.remove(); toast(e.message || "Couldn't check.", true); }
   checking = false;
   if (!editing) render(true);
 }
