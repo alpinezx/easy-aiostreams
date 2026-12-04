@@ -246,10 +246,16 @@ PROMPT = re.compile(
     r"|Continue now that you've read this\.\.\. )+")
 
 
+# dpkg's "(Reading database ... 45%" counter: about 20 lines per package, which pushed the useful
+# start of an install out of the lines Activity and Show last keep. The closing "... files and
+# directories currently installed.)" line and every error or warning still get through.
+DPKG_PROGRESS = re.compile(r"\(Reading database \.\.\.\s*(\d{1,3}%)?\s*")
+
+
 def clean_line(line: str) -> str | None:
     line = ANSI.sub("", line.rstrip("\r\n"))
     line = PROMPT.sub("", line)
-    if MENU_NOISE.match(line):
+    if MENU_NOISE.match(line) or DPKG_PROGRESS.fullmatch(line.strip()):
         return None
     # Absorbed padding answer from actions.py, not a real problem.
     if line.strip() in ("!!  Not a valid option.", "!! Not a valid option.", "Not a valid option."):
@@ -1269,20 +1275,26 @@ class Backend:
             emit(f"XX Couldn't start it ({(r.stderr or r.stdout).strip() or 'systemd-run failed'}).")
             return 1
         emit("==> Running on the server itself, so it carries on even if this page reconnects.")
-        pos, start = 0, time.time()
+        pos, start, rest = 0, time.time(), ""
         while True:
+            # Look for the exit code before reading: once it is there the log is complete, so a
+            # last line without a line break is shown too. Until then a read can stop mid-line,
+            # and that piece waits for the rest of it rather than showing as two broken lines.
+            ended = code_here.exists()
             try:
-                with open(log_here, encoding="utf-8", errors="replace") as fh:
+                with open(log_here, encoding="utf-8", errors="replace") as fh:   # \r (dpkg's counter) reads as \n
                     fh.seek(pos)
                     chunk = fh.read()
                     pos = fh.tell()
-                for raw in chunk.splitlines():
+                parts = (rest + chunk).splitlines(keepends=True)
+                rest = parts.pop() if parts and not ended and not parts[-1].endswith("\n") else ""
+                for raw in parts:
                     line = clean_line(raw)
                     if line is not None:
                         emit(line)
             except FileNotFoundError:
                 pass
-            if code_here.exists():
+            if ended:
                 try:
                     return int(code_here.read_text().strip() or 1)
                 except ValueError:
@@ -1475,9 +1487,9 @@ class Backend:
             rc = int(code.read_text().strip()) if ended else None
         except ValueError:
             rc = 1
-        tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-60:]
+        lines = (clean_line(x) for x in log.read_text(encoding="utf-8", errors="replace").splitlines())
         return {"what": what, "running": not ended and self._maint_running(), "code": rc,
-                "at": int((code if ended else log).stat().st_mtime), "tail": [l for l in (clean_line(x) for x in tail) if l is not None]}
+                "at": int((code if ended else log).stat().st_mtime), "tail": [l for l in lines if l is not None][-60:]}
 
     def available_actions(self) -> list[dict]:
         from .actions import catalog

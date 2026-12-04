@@ -329,7 +329,7 @@ function restart(r) {
   const note = r.toolkit
     ? h("span", { class: "warn", text: `linux-aio-toolkit also restarts this server, ${r.toolkit}. Remove one so they don't both run.` })
     : noSync ? h("span", { class: "warn", text: "The clock isn't kept in sync: this server has no time sync service. Over SSH: sudo apt install systemd-timesyncd" })
-    : h("span", { class: "dim", text: on ? "Never during a backup or an update. Phone alerts says it was planned." : "" });
+    : h("span", { class: "dim", text: on ? "Never during a backup or update." : "" });
   const ntp = r.clock.known && !r.clock.ntp && r.clock.can_ntp
     ? h("button", { class: "btn small", type: "button", text: "Turn on time sync", onclick: async (e) => {
       e.target.disabled = true;
@@ -485,13 +485,14 @@ function proxies(m) {
   }
   cardEl.append(head);
   const checked = p.error ? `Couldn't check for new releases: ${p.error}`
-    : `Checked ${ago(p.checked_at)}. If an update fails, the earlier version comes back.`;
+    : `Checked ${ago(p.checked_at)}.`;
   // Caddy alone or with cloudflared, the same layout: the Checked line under the title, Automatic updates, then
   // on a computer a row each at the foot (name, version, what's newer, its All releases, its Update), on a
   // phone a block each
   const duoRows = [], phoneRows = [];
   cardEl.classList.add(phone ? "prox-pduo" : "prox-duo");
-  cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked })));
+  cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim" },
+    h("span", { class: "prox-ln", text: checked }), p.error ? null : " ", p.error ? null : h("span", { class: "prox-ln", text: "Failed updates are rolled back." }))));
   const busy = !!(status && status.busy) || !!(last && last.last && last.last.running);
   for (const i of p.items) {
     const fresh = i.newer;
@@ -501,7 +502,7 @@ function proxies(m) {
     const old = !a || !a.available;   // the server's scripts are from before this button: greyed, a tap says so
     const btn0 = h("button", { class: "btn small" + (fresh ? " upd-new" : "") + (phone ? " rs-wide" : ""), type: "button", text: "Update",
       disabled: busy,
-      title: fresh && !old ? `Update ${i.name} to ${i.latest}. The one it replaces comes back if the new one doesn't work.` : null,
+      title: fresh && !old ? `Update ${i.name} to ${i.latest}. A failed update is rolled back.` : null,
       onclick: () => runAction(a) });
     // Up to date (and the check worked): greyed, a tap says so, as every button with nothing to do
     const btn = busy ? btn0 : old ? greyed(btn0, "This server's scripts are older than this button. Update them on the Scripts tab first.")
