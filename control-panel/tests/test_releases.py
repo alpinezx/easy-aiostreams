@@ -149,3 +149,46 @@ def test_checks_survive_a_panel_restart(monkeypatch, tmp_path):
     monkeypatch.setattr(releases, "_cache", {})
     monkeypatch.setattr(releases, "_loaded", False)
     assert releases.get(channel="stable")["releases"] == []
+
+
+NOTES = """2026.12.0
+- 2026-12-03 TUN-11560: Run push-github in CI image with openssh-client
+- 2026-12-02 TUN-11063: Add rate limit error
+
+2026.11.2
+- 2026-11-23 chore: Update Google Distroless image digests
+"""
+
+
+def test_cloudflared_notes_are_split_by_version_without_dates():
+    out = releases.cloudflared_notes(NOTES)
+    assert out == {"2026.12.0": "- TUN-11560: Run push-github in CI image with openssh-client\n- TUN-11063: Add rate limit error",
+                   "2026.11.2": "- chore: Update Google Distroless image digests"}
+
+
+def _cloudflared_get(notes_resp):
+    def get(url, params=None, **kw):
+        if url == releases.CLOUDFLARED_NOTES:
+            if isinstance(notes_resp, Exception):
+                raise notes_resp
+            return notes_resp
+        rels = [dict(rel("2026.12.0"), body="### SHA256 Checksums: abc"), dict(rel("2026.11.9"), body="### SHA256 Checksums: def")]
+        return FakeResp(rels)
+    return get
+
+
+def test_cloudflared_releases_show_what_changed_instead_of_checksums(monkeypatch):
+    resp = FakeResp(None)
+    resp.text = NOTES
+    monkeypatch.setattr(releases.requests, "get", _cloudflared_get(resp))
+    out = {r["tag"]: r["body"] for r in releases.get("cloudflared")["releases"]}
+    assert out["2026.12.0"].startswith("- TUN-11560: Run push-github")
+    # a version the notes file doesn't have yet keeps GitHub's own text
+    assert out["2026.11.9"] == "### SHA256 Checksums: def"
+
+
+@pytest.mark.parametrize("notes", [FakeResp(None, status=404), OSError("down")])
+def test_cloudflared_notes_failing_leaves_the_github_text_and_no_error(monkeypatch, notes):
+    monkeypatch.setattr(releases.requests, "get", _cloudflared_get(notes))
+    out = releases.get("cloudflared")
+    assert out["error"] is None and out["releases"][0]["body"] == "### SHA256 Checksums: abc"
