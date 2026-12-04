@@ -4,8 +4,11 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 4 December 2026
 
-- **Fixed:** Tidier wording: lists of three or more read "a, b and c" (the Scripts update message and confirmation), Caddy and Cloudflare say "Failed updates are rolled back", Scheduled reboot ends with "Never during a backup or update.", and a pressed WARN or ERROR chip on Activity is amber or red like on Logs. (Panel 1.74.3)
-- **Fixed:** Install updates output on Maintenance and in Activity starts from the beginning again. dpkg's Reading database counter (about 20 lines per package) is left out, so it no longer pushes the first lines out of what the panel keeps; errors, warnings and the final files installed line still show. (Panel 1.74.3)
+- **Fixed:** Lists of three or more read "a, b and c" in the Scripts update message and confirmation. (Panel 1.74.3)
+- **Fixed:** Caddy and Cloudflare say "Failed updates are rolled back". (Panel 1.74.3)
+- **Fixed:** The Scheduled reboot card ends with "Never during a backup or update." (Panel 1.74.3)
+- **Fixed:** WARN and ERROR chips on Activity are amber and red, as on Logs. (Panel 1.74.3)
+- **Fixed:** Install updates output no longer fills with dpkg's progress counter. (Panel 1.74.3)
 - When a newer control panel is out, its row on Scripts says so in amber words, for example v1.75.0 available, like Differs from GitHub on the script rows, next to the lit Update button. (Panel 1.74.2, [#256](https://github.com/alpinezx/easy-aiostreams/pull/256))
 - On a phone, the Phone alerts card is tighter, with less empty space above Watchdog and above the 14 days, and the bin on each Activity entry sits at the top right, level with the time, so the text under it has the full width. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
 - The Control panel row on Scripts has no chips any more, so it looks like the other rows. A newer panel shows only the lit Update button, a failed check says so in an amber toast, and an update running from elsewhere shows an Updating toast until it is over. (Panel 1.74.1, [#255](https://github.com/alpinezx/easy-aiostreams/pull/255))
