@@ -2234,6 +2234,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .rs-phone .tz-box { width: 100%; }
   .rs-phone .tz-sugg { left: 0; right: auto; }
   .rs-phone .maint-foot .dim { margin-right: 0; line-height: 1.5; }
+  .rs-phone .maint-foot > .dim:only-child { margin-right: auto; }   /* a short note alone stays on the left */
   /* Schedule first, straight under the title as on Scheduled backups; a line between it and Next reboot */
   .rs-phone .card-head + .rs-block { border-top: 0; margin-top: 0; padding-top: 18px; }
   .rs-phone .rs-block + .stat-grid { border-top: 1px solid var(--line-soft); margin-top: 10px; }
@@ -2944,6 +2945,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .rs-phone.prox-card.folded > .prox-top { display: none; }
   .rs-phone.prox-card > .prox-top { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 0 16px; }
   .rs-phone.prox-card > .prox-top > .dim { font-size: .84rem; line-height: 1.45; }
+  .rs-phone.prox-card > .prox-top .prox-ln { display: block; }   /* a phone puts the rollback note on a second line */
   .rs-phone.prox-card > .prox-top + .rs-block { margin-top: 0; }
 }
 /* Container logs at the foot of Free up space (maint.js logsBlock) */

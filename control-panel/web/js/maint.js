@@ -485,13 +485,14 @@ function proxies(m) {
   }
   cardEl.append(head);
   const checked = p.error ? `Couldn't check for new releases: ${p.error}`
-    : `Checked ${ago(p.checked_at)}. Failed updates are rolled back.`;
+    : `Checked ${ago(p.checked_at)}.`;
   // Caddy alone or with cloudflared, the same layout: the Checked line under the title, Automatic updates, then
   // on a computer a row each at the foot (name, version, what's newer, its All releases, its Update), on a
   // phone a block each
   const duoRows = [], phoneRows = [];
   cardEl.classList.add(phone ? "prox-pduo" : "prox-duo");
-  cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim", text: checked })));
+  cardEl.append(h("div", { class: "prox-top" }, h("span", { class: "dim" },
+    h("span", { class: "prox-ln", text: checked }), p.error ? null : " ", p.error ? null : h("span", { class: "prox-ln", text: "Failed updates are rolled back." }))));
   const busy = !!(status && status.busy) || !!(last && last.last && last.last.running);
   for (const i of p.items) {
     const fresh = i.newer;
