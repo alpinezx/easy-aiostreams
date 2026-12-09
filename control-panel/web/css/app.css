@@ -2999,6 +2999,11 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 /* The Overview's updates pill (scripts.js pill) */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
+/* The card a click on the pill scrolls to: one soft accent ring, starting once the scroll has mostly settled */
+.card-flash { animation: card-flash 1.4s ease-out .35s; }
+@keyframes card-flash {
+  20%, 55% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft); }
+}
 /* Wide screens: 2px down, so it centres on the headline's lowercase letters ("running"), not its line box */
 @media (min-width: 721px) { .hero-head > .scripts-pill { position: relative; top: 2px; } }
 /* Phones: the pill always on its own line under the headline, starting under the lamp,

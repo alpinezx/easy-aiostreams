@@ -174,3 +174,38 @@ export function toast(text, bad = false, ms = 0) {
   setTimeout(() => t.remove(), ms || (bad ? 7000 : 4000));
   return t;   // a caller that waits on something long keeps it to remove when the wait is over
 }
+
+// One soft accent ring around a card (app.css .card-flash), so the eye finds it; a second call restarts it
+export function flash(el) {
+  el.classList.remove("card-flash");
+  void el.offsetWidth;
+  el.classList.add("card-flash");
+  // Only its own flash's end: animations inside the card bubble up here too
+  const done = (e) => {
+    if (e.target !== el || e.animationName !== "card-flash") return;
+    el.classList.remove("card-flash");
+    el.removeEventListener("animationend", done);
+  };
+  el.addEventListener("animationend", done);
+}
+
+// The updates pill's way to what it names: once the page shows them, the highest is scrolled to the middle
+// and every one flashes. finders each return a card, a list of them, or nothing. A page that draws its cards
+// again while it loads (Maintenance shows what it had, then what it found) gets its new ones caught too.
+export function spotlight(finders) {
+  const find = () => finders.flatMap((f) => [].concat(f() || [])).filter((e) => e && e.getClientRects().length);
+  const seen = new WeakSet();
+  let lead = null, since = null, tries = 0;
+  const tick = () => {
+    const els = find();
+    if (els.length) {
+      if (since == null) since = Date.now();
+      const first = els.slice().sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+      if (first !== lead) { lead = first; first.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      for (const e of els) if (!seen.has(e)) { seen.add(e); flash(e); }
+    }
+    // Up to 9 s for a slow page to load (Maintenance asks the server), then 2.5 s of catching its redraws
+    if (since == null ? ++tries < 60 : Date.now() - since < 2500) setTimeout(tick, 150);
+  };
+  tick();
+}

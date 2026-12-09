@@ -1,6 +1,6 @@
 // The Scripts tab: the stack's setup scripts, whether each is on this server and matches
 // GitHub's main, and the commands to run or update them over SSH.
-import { $, h, api, clear, toast, ago, extIcon, greyed, andList } from "./util.js";
+import { $, h, api, clear, toast, ago, extIcon, greyed, andList, spotlight } from "./util.js";
 import { ask } from "./actions.js";
 import { openChangelog } from "./releases.js";
 
@@ -259,11 +259,14 @@ function upItems() {
   const branch = cmp && cmp.branch && cmp.branch !== "main" ? ` (${cmp.branch} branch)` : "";
   const items = [];
   const u = maint && maint.updates;
-  const sys = { title: "System updates", page: "maint",
+  // Where each item's card is once its page shows it, for the click's scroll and flash
+  const sysCard = () => $("#maint-root .upd-card"), proxCard = () => $("#maint-root .prox-card");
+  const diffPanels = () => [...document.querySelectorAll("#scripts-root .scripts-panel")].filter((p) => p.querySelector(".upd-new"));
+  const sys = { title: "System updates", page: "maint", spot: sysCard,
     line: [u && u.security ? `${u.security} for security, of ${u.count} waiting` : "", u && u.reboot ? "a restart is needed to finish" : ""].filter(Boolean).join("; ") + "." };
   if (u && u.security) items.push({ ...sys, short: `${u.security} security update${u.security === 1 ? "" : "s"}` });
   const prox = ((maint && maint.proxies && maint.proxies.items) || []).filter((i) => i.newer);
-  const row = (i) => ({ short: i.id === "caddy" ? "Caddy" : "Cloudflare", title: i.name, page: "maint",
+  const row = (i) => ({ short: i.id === "caddy" ? "Caddy" : "Cloudflare", title: i.name, page: "maint", spot: proxCard,
     line: `${i.latest} is out; this server runs ${i.running}.` });
   for (const i of prox.filter((x) => x.old)) {
     items.push({ ...row(i),
@@ -288,7 +291,7 @@ function upItems() {
   for (const i of prox.filter((x) => !x.old).sort((a, b) => (a.id === "caddy" ? 0 : 1) - (b.id === "caddy" ? 0 : 1))) {
     items.push(row(i));
   }
-  if (n) items.push({ short: `${n} script${n === 1 ? "" : "s"}`, title: "Scripts", page: "scripts",
+  if (n) items.push({ short: `${n} script${n === 1 ? "" : "s"}`, title: "Scripts", page: "scripts", spot: diffPanels,
     line: `${n === 1 ? "A script" : `${n} scripts`} here ${n === 1 ? "differs" : "differ"} from GitHub's copy${branch}.` });
   // A restart on its own goes last: the pill can't do it, and the scheduled reboot often will
   if (u && u.reboot && !u.security) items.push({ ...sys, short: items.length ? "restart needed" : "Restart needed" });
@@ -312,8 +315,18 @@ export function pill() {
     el.title = items.map((i) => `${i.title}: ${i.line}`).join(" · ");
     // Straight to the most important one's page; once that's dealt with, the pill moves on to the next
     el.href = `#${items[0].page}`;
-    // An add-on first: its card, opened and scrolled to, rather than a page
-    el.onclick = items[0].go ? (e) => { e.preventDefault(); items[0].go(); } : null;
+    // An add-on first: its cards on the Overview. Otherwise its page, where the first of everything waiting there
+    // is scrolled to and each one flashes (security updates and Caddy are both on Maintenance)
+    const page = items[0].page;
+    const spots = items.filter((i) => i.page === page && i.spot).map((i) => i.spot);
+    el.onclick = (e) => {
+      // Ctrl, Shift or middle click: the plain link, for a new tab or window
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      if (items[0].go) { items[0].go(); return; }
+      location.hash = `#${page}`;
+      if (spots.length) spotlight(spots);
+    };
   }
 }
 
