@@ -3010,8 +3010,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .hero-head > .scripts-pill { flex: 1 1 100%; margin: -8px 0 -4px; padding: 8px 12px; border-radius: 10px;
     align-items: flex-start; line-height: 1.45; }
   .scripts-pill > .st-i { flex: none; margin-top: .22em; }
-  /* half a pixel smaller, so the longest wording ("12 security updates + 5 add-ons + Caddy + Cloudflare + 12 scripts")
-     stays within two lines on a narrow phone */
+  /* half a pixel smaller, so a long wording ("12 security updates + 5 add-ons + Caddy + Cloudflare + 12 scripts")
+     stays within two lines on a narrow phone; a hidden add-on's part on top can take it to three (accepted, 9 Dec) */
   .scripts-pill { font-size: calc(.88rem - .5px); }
 }
 /* Bins (delete, clear, remove, reset) are found by their own drawing (the plain bin, nothing inside), so any
