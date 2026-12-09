@@ -1,4 +1,4 @@
-import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, greyed } from "./util.js";
+import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, greyed, andList } from "./util.js";
 import { runAction, openJob, rebootServer, restartService, restartPanel, ask } from "./actions.js";
 import { openReleases, remember, behind } from "./releases.js";
 import { days, todayLine, parseCheck } from "./alerts.js";
@@ -375,8 +375,8 @@ function hero(st) {
     JSON.stringify(st.aiomanager || null), isFolded("aiomanager"), mgrRel.loading, mgrRel.list && mgrRel.list.checked_at,
     JSON.stringify(st.mediaflow || null), isFolded("mediaflow"), mfRel.loading, mfRel.list && mfRel.list.checked_at,
     CARD_FOLDS.map(isFolded).join(""), (st.muted || []).join(","),
-    // gluetun's version and releases, for the updates pill
-    vpnInfo && vpnInfo.version, glRel.list && glRel.list.checked_at].join("|");
+    // gluetun's version and releases, and which cards are hidden, for the updates pill
+    vpnInfo && vpnInfo.version, glRel.list && glRel.list.checked_at, hiddenCards()].join("|");
   rebuild("#hero", key, (el) => {
     // The headline, and after it the "Script updates" pill while a setup script here differs
     // from GitHub (it drops below the headline when they don't fit on one line).
@@ -583,7 +583,7 @@ function addonUpdates(st) {
     if (!list || !list.releases || !list.releases.length || !running || isMuted(id)) return;
     const top = behind(list, running).newer[0];
     if (!top) return;
-    out.push({ id, name, tag: nightly ? "a newer nightly" : top.tag,
+    out.push({ id, name, tag: nightly ? "(newer nightly)" : top.tag,
       line: nightly ? "A newer nightly is out." : `${top.tag} is out; this server runs ${running}.` });
   };
   if (st.version) add("aiostreams", "AIOStreams", rel, runningTag(st), relChannel(st) === "nightly");
@@ -592,10 +592,27 @@ function addonUpdates(st) {
   if (st.mediaflow && st.mediaflow.version) add("mediaflow", "MediaFlow", mfRel.list, `v${st.mediaflow.version}`);
   // gluetun, from the VPN card (it has no bell, so it always counts while the VPN is on)
   if (st.vpn === "on" && vpnInfo && vpnInfo.version) add("vpn", "gluetun", glRel.list, `v${vpnInfo.version}`);
-  // Every one goes to the same place, worked out at the click, as the layout may have changed since
-  const ids = out.map((a) => a.id);
-  for (const a of out) a.go = () => openFirst(ids);
+  // Those whose card is hidden (Edit the Overview) are marked, so the pill can say so. Shown ones go to the
+  // highest of their cards, worked out at the click as the layout may have changed since; hidden ones to Edit.
+  const hide = new Set(hiddenCards().split(" "));
+  for (const a of out) a.hidden = hide.has(a.id);
+  const ids = out.filter((a) => !a.hidden).map((a) => a.id);
+  const names = out.filter((a) => a.hidden).map((a) => a.name);
+  for (const a of out) a.go = a.hidden ? () => openHidden(names) : () => openFirst(ids);
   return out;
+}
+
+// The Overview's cards hidden with Edit, as layout.js leaves them on the view ("" when none)
+function hiddenCards() {
+  const v = $("#view-overview");
+  return (v && v.dataset.hide) || "";
+}
+
+// Only hidden add-ons are waiting: Edit the Overview, where their cards can be shown again
+function openHidden(names) {
+  openLayout();
+  const of = (n) => (n.endsWith("s") ? `${n}'` : `${n}'s`);
+  toast(`${names.length === 1 ? `${of(names[0])} card is` : `The cards of ${andList(names)} are`} hidden. Show ${names.length === 1 ? "it" : "them"} here to update or mute.`);
 }
 
 // A card as it stands on the page: its section, or null when it isn't there or is hidden (Edit the Overview)

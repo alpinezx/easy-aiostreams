@@ -269,13 +269,21 @@ function upItems() {
     items.push({ ...row(i),
       line: `${i.running} is over 10 months old, and Cloudflare stops supporting a release after about a year. ${i.latest} is out.` });
   }
-  // Add-ons with a newer release: one is named, more are counted, so the pill stays short however many are installed
-  if (addons.length === 1) {
-    const a = addons[0];
+  // Add-ons with a newer release: one is named, more are counted, so the pill stays short however many are installed.
+  // Those whose card is hidden on the Overview come after, as a part of their own ("MediaFlow (hidden)", "2 hidden").
+  const shown = addons.filter((a) => !a.hidden), hid = addons.filter((a) => a.hidden);
+  if (shown.length === 1) {
+    const a = shown[0];
     items.push({ short: a.name, title: a.name, line: a.line, page: "overview", go: a.go });
-  } else if (addons.length) {
-    items.push({ short: `${addons.length} add-ons`, title: "Add-ons", page: "overview", go: addons[0].go,
-      line: addons.map((a) => `${a.name} ${a.tag}`).join(", ") + " out." });
+  } else if (shown.length) {
+    items.push({ short: `${shown.length} add-ons`, title: "Add-ons", page: "overview", go: shown[0].go,
+      line: shown.map((a) => `${a.name} ${a.tag}`).join(", ") + " out." });
+  }
+  if (hid.length) {
+    items.push({ short: hid.length === 1 ? `${hid[0].name} (hidden)` : `${hid.length} hidden`, page: "overview", go: hid[0].go,
+      title: hid.length === 1 ? hid[0].name : "Hidden add-ons",
+      line: hid.length === 1 ? `${hid[0].line.slice(0, -1)}; its card is hidden on the Overview.`
+        : hid.map((a) => `${a.name} ${a.tag}`).join(", ") + " out; their cards are hidden on the Overview." });
   }
   for (const i of prox.filter((x) => !x.old).sort((a, b) => (a.id === "caddy" ? 0 : 1) - (b.id === "caddy" ? 0 : 1))) {
     items.push(row(i));
