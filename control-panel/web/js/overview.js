@@ -255,6 +255,21 @@ function stIcon(kind) {
   s.innerHTML = ST_ICONS[kind];
   return s;
 }
+// The All releases icon (same drawing as btnicons.js)
+const REL_ICON = '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>';
+// The corner icon for a card's All releases (phones only): it hides the text button, which is the same button. With no
+// release list yet (still checking, or GitHub didn't answer) there's no text button; the icon is still drawn,
+// greyed with why, so the bell and Update beside it don't shift when the list arrives
+function relIcon(textBtn, onclick, why) {
+  if (textBtn) textBtn.classList.add("ph-hide");
+  const b = h("button", { class: "btn small quiet fold-act rel-corner", type: "button",
+    "aria-label": "All releases", title: textBtn ? textBtn.title : why, onclick });
+  const i = h("span", { class: "fa-icon", "aria-hidden": "true" });
+  i.innerHTML = `<svg viewBox="0 0 24 24">${REL_ICON}</svg>`;
+  b.append(i);
+  return textBtn ? b : greyed(b, why);
+}
+const relWhy = (loaded) => loaded ? "Couldn't get the release list" : "Still checking for releases";
 const hot = (b, on) => { if (b && on) b.classList.add("primary"); return b; };
 
 // Update alerts per add-on: a bell in the card's corner (never on the VPN, Caddy or Cloudflare). Muted, a newer
@@ -465,23 +480,24 @@ function metaCard(st, avail) {
   const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
     title: "Update AIOMetadata to its newest release, with a backup first", onclick: () => runAction(upd) }), "AIOMetadata", list, top, running), top && !isMuted("aiometadata")) : null;
   const updBtn = mkUpd();
+  const relText = list ? h("button", { class: "btn small", type: "button", text: "All releases",
+    title: "What changed in each AIOMetadata release", onclick: () => openReleases(list, running) }) : null;
+  const relCorner = relIcon(relText, () => openReleases(list, running), relWhy(!!metaRel));
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle("aiometadata", "AIOMetadata")),
     m.domain ? cardPages(m.domain, [["Dashboard", "/dashboard"], ["Configure", "/configure"]]) : null);
   if (isFolded("aiometadata")) {
     return h("section", { class: "panel ver-card folded", "aria-label": "AIOMetadata version" },
-      h("div", { class: "ver-head" }, title, foldSum([[running], [latest]]), bellBtn("aiometadata", "AIOMetadata"), foldAct(updBtn)));
+      h("div", { class: "ver-head" }, title, foldSum([[running], [latest]]), bellBtn("aiometadata", "AIOMetadata"), relCorner, foldAct(updBtn)));
   }
   const col = (value, sub) => h("div", {}, h("div", { class: "ver-value" }, value), h("div", { class: "ver-sub", text: sub || "" }));
   return h("section", { class: "panel ver-card", "aria-label": "AIOMetadata version" },
-    h("div", { class: "ver-head" }, title, bellBtn("aiometadata", "AIOMetadata"), phCorner(updBtn, mkUpd)),
+    h("div", { class: "ver-head" }, title, bellBtn("aiometadata", "AIOMetadata"), relCorner, phCorner(updBtn, mkUpd)),
     h("div", { class: "ver-grid" },
       col(running, mine && mine.published ? `Released ${ago(Date.parse(mine.published) / 1000)}` : ""),
       h("div", { class: "ver-right" },
         col(latest, top && top.published ? `Released ${ago(Date.parse(top.published) / 1000)}` : list ? `Checked ${ago(metaRel.checked_at)}` : ""),
-        h("div", { class: "ver-btns" }, updBtn,
-          list ? h("button", { class: "btn small", type: "button", text: "All releases",
-            title: "What changed in each AIOMetadata release", onclick: () => openReleases(list, running) }) : null))));
+        h("div", { class: "ver-btns" }, updBtn, relText))));
 }
 
 // An add-on's releases from GitHub, kept 3 hours like AIOStreams'.
@@ -531,26 +547,29 @@ function addonVerCard(st, avail, o) {
   const mkUpd = () => upd && upd.available ? hot(updOrSay(h("button", { class: "btn small", type: "button", text: "Update", disabled: !!st.busy,
     title: `Update ${o.name} to its newest release, with a backup first`, onclick: () => runAction(upd) }), o.name, list, top, running), top && !isMuted(o.id)) : null;
   const updBtn = mkUpd();
+  const relText = list ? h("button", { class: "btn small", type: "button", text: "All releases",
+    title: `What changed in each ${o.name} release`, onclick: () => openReleases(list, running) }) : null;
+  const relCorner = relIcon(relText, () => openReleases(list, running), relWhy(!!rel));
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle(o.id, o.name)), o.pages || null);
   const shown = running || "Latest image";
   if (isFolded(o.id)) {
     return h("section", { class: "panel ver-card folded", "aria-label": `${o.name} version` },
-      h("div", { class: "ver-head" }, title, foldSum([[shown], [latest]]), o.foldCorner || null, bellBtn(o.id, o.name), foldAct(updBtn)));
+      h("div", { class: "ver-head" }, title, foldSum([[shown], [latest]]), o.foldCorner || null, bellBtn(o.id, o.name), relCorner, foldAct(updBtn)));
   }
-  const col = (value, sub) => h("div", {}, h("div", { class: "ver-value" }, value), h("div", { class: "ver-sub", text: sub || "" }));
+  // A computer: o.deskNote (AIOManager's Sign-ups open) sits above the middle value, in its size
+  const col = (value, sub, note) => h("div", {}, note ? h("div", { class: "ver-value ver-note" }, note) : null,
+    h("div", { class: "ver-value" }, value), h("div", { class: "ver-sub", text: sub || "" }));
   return h("section", { class: "panel ver-card", "aria-label": `${o.name} version` },
     // Phones show Update in the corner as folded does, so a corner only for the open card (Details) goes
     h("div", { class: "ver-head" }, title, o.corner && updBtn && o.corner !== o.foldCorner ? cls(o.corner, "ph-hide") : o.corner || null,
-      bellBtn(o.id, o.name), phCorner(updBtn, mkUpd)),
+      bellBtn(o.id, o.name), relCorner, phCorner(updBtn, mkUpd)),
     h("div", { class: "ver-grid" },
       col(shown, mine && mine.published ? `Released ${ago(Date.parse(mine.published) / 1000)}`
         : running ? "" : "Pinned to a release at its next Update or Start"),
       h("div", { class: "ver-right" },
-        col(latest, top && top.published ? `Released ${ago(Date.parse(top.published) / 1000)}` : list ? `Checked ${ago(rel.checked_at)}` : ""),
-        h("div", { class: "ver-btns" }, updBtn,
-          list ? h("button", { class: "btn small", type: "button", text: "All releases",
-            title: `What changed in each ${o.name} release`, onclick: () => openReleases(list, running) }) : null))));
+        col(latest, top && top.published ? `Released ${ago(Date.parse(top.published) / 1000)}` : list ? `Checked ${ago(rel.checked_at)}` : "", o.deskNote),
+        h("div", { class: "ver-btns" }, updBtn, relText))));
 }
 
 // When sign-ups close, in the viewer's own time
@@ -561,13 +580,21 @@ const untilTime = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-di
 function mgrCard(st, avail) {
   const m = st.aiomanager;
   const open = m.signups === "open";
-  const corner = open
-    // Short, so it fits beside the title on a phone; when they close is in its tooltip and on the Add-ons page
-    ? h("a", { class: "chip warn", href: "#addons", text: "Sign-ups open",
-        title: `Anyone with the address can make a login${m.signups_until ? ` until ${untilTime(m.signups_until)}` : ""}. Close sign-ups on the Add-ons page.` })
-    : null;
+  // Short, so it fits beside the title on a phone; when they close is in its tooltip and on the Add-ons page
+  const chip = () => h("a", { class: "chip warn", href: "#addons", text: "Sign-ups open",
+    title: `Anyone with the address can make a login${m.signups_until ? ` until ${untilTime(m.signups_until)}` : ""}. Close sign-ups on the Add-ons page.` });
+  const corner = open ? chip() : null;
+  const pages = m.domain ? cardPages(m.domain, [["Dashboard", "/"]]) : null;
+  // A phone: the chip sits to the right of Dashboard, on that line, as a second page link would (a computer keeps it in the corner)
+  if (corner && pages) {
+    corner.classList.add("ph-hide");
+    pages.append(cls(chip(), "pages-chip"));
+  }
+  // A computer, open card: the same words above the middle value instead of beside Dashboard (folded keeps the corner)
+  const deskNote = open ? cls(chip(), "linkish") : null;
+  if (deskNote) { deskNote.classList.remove("chip", "warn"); }
   return addonVerCard(st, avail, { id: "aiomanager", name: "AIOManager", rel: mgrRel, version: m.version,
-    pages: m.domain ? cardPages(m.domain, [["Dashboard", "/"]]) : null, corner, foldCorner: open ? corner : null });
+    pages, corner, deskNote, foldCorner: open ? corner : null });
 }
 
 // MediaFlow's card. It has no pages of its own to open; Details opens its row on the
@@ -593,16 +620,19 @@ function versionCard(st, avail) {
   const title = h("div", { class: "fold-title" },
     h("h2", {}, foldTitle("aiostreams", "AIOStreams")),
     st.domain ? cardPages(st.domain, [["Dashboard", "/dashboard"], ["Configure", "/stremio/configure"]]) : null);
+  // All releases as an icon between the bell and Update, folded or open (an open card on a phone hides the text button below)
+  const relBtn = btns.find((b) => b.textContent === "All releases");
+  const relCorner = relIcon(relBtn, () => openReleases(rel, running), running ? relWhy(!!rel) : "Which release is running isn't known");
   if (isFolded("aiostreams")) {
     // One line: the version running, whether a newer one is out, and Update
     return h("section", { class: "panel ver-card folded", "aria-label": "AIOStreams version" },
       h("div", { class: "ver-head" }, title,
         foldSum([[nightly && running ? `Nightly ${running.slice(0, -8)}` : `v${st.version}`], [latest]]),
-        bellBtn("aiostreams", "AIOStreams"),
+        bellBtn("aiostreams", "AIOStreams"), relCorner,
         btns[0] && btns[0].textContent === "Update" ? foldAct(btns[0]) : null));
   }
   return h("section", { class: "panel ver-card", "aria-label": "AIOStreams version" },
-    h("div", { class: "ver-head" }, title, bellBtn("aiostreams", "AIOStreams"), upd && upd.available ? phCorner(btns[0], mkUpd) : null),
+    h("div", { class: "ver-head" }, title, bellBtn("aiostreams", "AIOStreams"), relCorner, upd && upd.available ? phCorner(btns[0], mkUpd) : null),
     h("div", { class: "ver-grid" },
       // The channel as a word beside the version, not a pill
       col([`v${st.version}`, h("span", { class: "ver-chan", text: nightly ? "Nightly" : "Stable",
@@ -1200,6 +1230,11 @@ function vpnCard(el, st, avail) {
   // version cards do (wider screens keep Details there unless a folded card has a newer one)
   const corner = updBtn && !(folded && top) ? phCorner(updBtn, mkUpd) : null;
   const details = iconize(h("a", { href: "#vpn", class: "dim card-link card-detail" + (corner ? " ph-hide" : ""), text: "Details" }));
+  // All releases, as on the version cards: an icon beside Update, and its text button in the foot (not on phones)
+  const relText = running && list ? h("button", { class: "btn small vs-all", type: "button", text: "All releases",
+    title: "What changed in each gluetun release", onclick: () => openReleases(list, running) }) : null;
+  // (no gluetun version to compare: no icon, as the card has nothing to open)
+  const relCorner = running ? relIcon(relText, () => openReleases(list, running), relWhy(!!rel)) : null;
   // The tunnel's state, open or folded: Connected or Disconnected
   const shortWord = word;
   // Off reads grey, folded or open, like something switched off (tn stays "" so no note is shown)
@@ -1215,7 +1250,7 @@ function vpnCard(el, st, avail) {
     folded ? foldSum([[shortWord, wordTone], [where], running ? [h("span", { class: "gl-sum" }, h("span", {}, h("span", { class: "gl-name", text: "Gluetun" }), ` ${running}`),
       top ? h("span", { class: "warn" }, stIcon("up"), `${top.tag} available`)
         : list ? h("span", { class: "ok", text: "Up to date" }) : null)] : [""]]) : null,
-    folded && top && updBtn ? foldAct(updBtn) : details, corner));
+    relCorner, folded && top && updBtn ? foldAct(updBtn) : details, corner));
   el.append(card);
   if (folded) return;
   // Short values, so they fit beside their labels on a phone: the city with the country under it,
@@ -1262,7 +1297,9 @@ function vpnCard(el, st, avail) {
       : mode === "off" ? cls(stat("Exit location", "This server", "A direct connection", "dim"), "vs-exit") : null,
     server, ver, status));
   // Turning it on with no config saved asks for one, which only the VPN page does
-  const btns = h("div", { class: "card-foot vpnc-foot" });
+  // A phone: the tunnel's state at the foot's left, level with Turn VPN off (the head's copy hides there)
+  const btns = h("div", { class: "card-foot vpnc-foot" },
+    h("span", { class: "vpnc-word vpnc-foot-word" + (wordTone ? " " + wordTone : ""), text: shortWord }));
   const a = avail[mode === "on" ? "vpn.off" : "vpn.on"];
   if (a && a.available && !(mode === "off" && v && v.has_config === false)) {
     // A computer: on the foot's left. A phone: ending on the right under gluetun's version, All releases on the left
@@ -1270,7 +1307,6 @@ function vpnCard(el, st, avail) {
   }
   if (updBtn) btns.append(updBtn);
   // As on the version cards
-  if (running && list) btns.append(h("button", { class: "btn small vs-all", type: "button", text: "All releases",
-    title: "What changed in each gluetun release", onclick: () => openReleases(list, running) }));
+  if (relText) btns.append(relText);
   card.append(btns);
 }

@@ -397,6 +397,13 @@ remove_addons_on_uninstall() {
             removed+=("$( [[ "$unit" == aiostreams-restart ]] && echo "scheduled reboot timer" || echo "automatic updates timer")")
         fi
     done
+    # apt's refresh before its daily install (setup-maintenance.sh apt-catch-up): a restore writes it again
+    local catchup=/etc/systemd/system/apt-daily-upgrade.service.d/easy-aiostreams-refresh.conf
+    if [[ "$mode" != restore && -f "$catchup" ]]; then
+        rm -f "$catchup"
+        rmdir "${catchup%/*}" 2>/dev/null || true
+        removed+=("package list refresh before apt's daily install")
+    fi
     if [[ -f /etc/systemd/system/aiostreams-vpn-boot.service ]]; then
         systemctl disable aiostreams-vpn-boot.service >/dev/null 2>&1 || true
         rm -f /etc/systemd/system/aiostreams-vpn-boot.service /usr/local/bin/aiostreams-vpn-boot.sh
@@ -2110,6 +2117,10 @@ chmod 600 "$CREDS_FILE"
 # The first sync of this run happened before the folder existed.
 sync_self_into_install_dir
 link_install_shortcuts
+# apt's daily security run refreshes old package lists first (setup-maintenance.sh apt-catch-up)
+if maint=$(maint_script 2>/dev/null) && grep -q '^    apt-catch-up)' "$maint"; then
+    bash "$maint" apt-catch-up < /dev/null >/dev/null 2>&1 || true
+fi
 
 info "Done!"
 echo ""

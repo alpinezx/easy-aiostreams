@@ -239,7 +239,7 @@ export function checkScripts(status) {
   if (!cmpAsked) { cmpAsked = true; loadCompare(false); } else pill();
 }
 
-// The updates pill at the top of the Overview. It names everything waiting in short words ("1 security + 2 scripts";
+// The updates pill at the top of the Overview. It names everything waiting in short words ("1 security update + 2 scripts";
 // the amber and the arrow already say update) and links straight to the first one's page. Order: security updates,
 // a cloudflared near the end of Cloudflare's support, Caddy, cloudflared, scripts, then a restart on its own.
 // Only security updates count from System updates, or the pill would hardly ever go away.
@@ -258,7 +258,7 @@ function upItems() {
   const u = maint && maint.updates;
   const sys = { title: "System updates", page: "maint",
     line: [u && u.security ? `${u.security} for security, of ${u.count} waiting` : "", u && u.reboot ? "a restart is needed to finish" : ""].filter(Boolean).join("; ") + "." };
-  if (u && u.security) items.push({ ...sys, short: `${u.security} security` });
+  if (u && u.security) items.push({ ...sys, short: `${u.security} security update${u.security === 1 ? "" : "s"}` });
   const prox = ((maint && maint.proxies && maint.proxies.items) || []).filter((i) => i.newer);
   const row = (i) => ({ short: i.id === "caddy" ? "Caddy" : "Cloudflare", title: i.name, page: "maint",
     line: `${i.latest} is out; this server runs ${i.running}.` });

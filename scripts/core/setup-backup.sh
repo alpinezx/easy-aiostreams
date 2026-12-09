@@ -1941,6 +1941,10 @@ do_restore() {
             summary+=("Automatic updates for Caddy and the tunnel: off when the backup was made, left off.")
         fi
     fi
+    # apt's refresh before its daily install: not a choice, so no marker; any server gets it
+    if grep -q '^    apt-catch-up)' "$maint" 2>/dev/null; then
+        bash "$maint" apt-catch-up < /dev/null >/dev/null 2>&1 || true
+    fi
 
     local id dir site ctr name a ok
     for a in "${ADDONS[@]}"; do

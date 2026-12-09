@@ -595,6 +595,13 @@ button.chip:hover { text-decoration: underline; }
 .fold-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
 /* A card's own pages (AIOStreams' Dashboard and Configure), in blue beside its title */
 .card-pages { display: inline-flex; gap: 14px; font-size: .88rem; font-weight: 500; }
+.card-pages > .pages-chip { display: none; }
+/* AIOManager's "Sign-ups open" in the card's corner: plain amber words, not a pill */
+.ver-card .ver-head > .chip.warn { padding: 0; border: 0; border-radius: 0; background: none; font-size: .88rem; font-weight: 500; color: var(--warn); text-decoration: none; }
+.ver-card .ver-head > .chip.warn:hover { text-decoration: underline; }
+/* Open, a computer shows it above the middle value instead (ver-note); a phone has it beside Dashboard */
+@media (min-width: 721px) { .ver-card:not(.folded) .ver-head > .chip.warn { display: none; } }
+@media (max-width: 720px) { .ver-note { display: none; } }
 .card-page { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .card-page:hover { text-decoration: underline; }
 /* Folded, a title's arrow points down: there's more below. Open, it points up: fold it back */
@@ -932,6 +939,11 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
 .vpnc-tunnel { display: inline-flex; align-items: baseline; gap: 8px; margin: 0 auto 0 4px; }
 .vpnc-tunnel .ver-label { margin: 0; }
 .vpnc-word { font-weight: 600; }
+.vpnc-foot-word { display: none; }
+@media (max-width: 720px) {
+  .vpnc-tunnel { display: none; }
+  .vpnc-foot-word { display: inline; grid-area: 1 / 1; justify-self: start; align-self: center; }
+}
 .vpnc-word.ok { color: var(--ok); } .vpnc-word.warn { color: var(--warn); } .vpnc-word.bad { color: var(--bad); }
 .vpnc .ver-sub .warn { color: var(--warn); }
 /* gluetun's status: on a phone a row of the list, its status under the version; on desktop in the
@@ -942,8 +954,12 @@ select.input:focus, select.input[aria-expanded="true"] { border-color: var(--lin
 @media (min-width: 721px) { .vpnc-foot .vpnc-switch { margin-right: auto; } }
 @media (max-width: 720px) {
   /* the buttons under it stay together on the left */
-  .vpnc-foot { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 10px 8px; }
-  .vpnc-foot .vpnc-switch { grid-column: 1 / -1; justify-self: start; }
+  /* the tunnel's state on the left, Turn VPN off on the right, always on one line: this holds with or without the
+     hidden All releases button, which only exists once gluetun's release list has loaded (and decides btn-grid) */
+  .vpnc-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; gap: 10px 8px; }
+  .vpnc-foot .vpnc-switch { grid-area: 1 / 2; justify-self: end; }
+  /* its words end on the card's text edge in both layouts (btn-grid already drops the button's side padding) */
+  #view-overview .vpnc-foot > .btn.vpnc-switch { padding-left: 0; padding-right: 0; }
 }
 @media (min-width: 721px) {
   .vpnc .stat-grid:has(> .vs-ver) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; }
@@ -2088,6 +2104,22 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .folded .fold-sum, #svc-head .fold-sum { order: 3; flex: 1 0 100%; margin: 2px 0 0; gap: 4px 12px; font-size: .82rem; }
   /* AIOStreams: its title and pages on top, the versions with Update at their right under them */
   .ver-card.folded .fold-title { flex: 1 0 100%; }
+  /* the pages (Dashboard, Configure) always on a line of their own under the title, even when one fits beside it */
+  .ver-card .fold-title > .card-pages { flex: 1 0 100%; }
+  /* the VPN's card: its All releases icon in the row beside Update, 6px clear of it */
+  .vpnc .card-head > .btn.fold-act.rel-corner { padding: 8px; margin: -8px -6px -8px auto; }
+  /* (the hidden Details link can sit between them, so a sibling selector, not the next one) */
+  .vpnc .card-head > .rel-corner ~ .btn.fold-act { margin-left: 0; }
+  /* gluetun up to date: no Update, so Details sits in the corner; it keeps close to the icon instead of sharing
+     the free space with it (both had an auto margin) */
+  #view-overview .vpnc .card-head > .rel-corner ~ .card-link.card-detail { margin-left: 0; }
+  /* AIOManager's Sign-ups open chip, to the right of Dashboard (a computer keeps it in the corner) */
+  /* plain amber words like a page link, not a pill */
+  .card-pages > .chip.pages-chip { display: inline-flex; flex: none; white-space: nowrap; padding: 0; border: 0; border-radius: 0;
+    background: none; font-size: inherit; font-weight: inherit; color: var(--warn); text-decoration: none; }
+  .card-pages > .chip.pages-chip:hover { text-decoration: underline; }
+  /* and a little lower, clear of the corner icons above them */
+  .ver-card .fold-title { row-gap: 14px; }
   .ver-card.folded .fold-sum { flex: 1 1 0; }
   .ver-card.folded .ver-head > .btn { order: 4; }
   /* Recent warnings: its long title stays on one line beside the Logs icon */
@@ -2450,6 +2482,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .scripts-panel .cmd-btns.btn-grid .btn-spacer { display: none !important; }
   .vpnc-foot.btn-grid > .btn[data-act="All releases"] { grid-area: 1 / 1 !important; justify-self: start !important; }
   .vpnc-foot.btn-grid > .btn.vpnc-switch { grid-area: 1 / 2 !important; justify-self: end !important; }
+  /* btn-grid makes every non-button span the row; the word stays in the first column, the switch in the second */
+  .vpnc-foot.btn-grid > .vpnc-foot-word { grid-column: 1; }
   .vpnc-foot.btn-grid > .btn[data-act="Update"] { grid-area: 2 / 1 !important; }
 }
 /* Phones: a page's buttons always on a line of their own under its title, on the right,
@@ -2970,6 +3004,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 @media (max-width: 720px) {
   .hero-head > .hero-title { flex: 1 1 100%; }
   .hero-head > .scripts-pill { margin: -14px 0 0; }
+  /* half a pixel smaller, so the longest wording ("2 security updates + Caddy + 1 script") stays on one line */
+  .scripts-pill { font-size: calc(.88rem - .5px); }
 }
 /* Bins (delete, clear, remove, reset) are found by their own drawing (the plain bin, nothing inside), so any
    new bin gets these rules. One size and line for every bin, so the page-wide Clear ones look as crisp as the
@@ -3077,7 +3113,7 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
 /* The update-alerts bell, just left of each add-on card's Update icon (overview.js bellBtn) */
 .btn.fold-act.bell-act { display: inline-flex; background: none; border: 0; box-shadow: none; min-height: 0; color: var(--dim); }
 .bell-act .fa-icon { display: block; }
-.ver-head > .bell-act + .btn.fold-act { margin-left: 10px; }
+.ver-head > .bell-act ~ .btn.fold-act { margin-left: 10px; }   /* ~: the hidden All releases icon can sit between them on a computer */
 @media (max-width: 720px) {
   .ver-card .ver-head > .btn.fold-act.bell-act { position: absolute; right: 46px; padding: 8px; margin: 0; transform: translateY(-50%); order: 4; }
   .ver-card.folded .ver-head > .btn.fold-act.bell-act { top: 24px; }
@@ -3085,7 +3121,21 @@ svg:has(> path[d^="M4 7h16M6 7l1 12"]) { width: 16px !important; height: 16px !i
   .ver-card .ver-head:has(> .bell-act) .fold-title { padding-right: 100px; }
 }
 @media (min-width: 721px) {
-  #view-overview .ver-head > .bell-act + .btn.fold-act { margin-left: 10px; }
+  #view-overview .ver-head > .bell-act ~ .btn.fold-act { margin-left: 10px; }
+}
+/* The version cards' and the VPN's All releases as an icon between the bell and Update: phones only (a computer
+   keeps its text button) */
+.btn.fold-act.rel-corner, #view-overview .btn.fold-act.rel-corner { display: none; }
+.rel-corner .fa-icon { display: block; }
+@media (max-width: 720px) {
+  .btn.fold-act.rel-corner, #view-overview .btn.fold-act.rel-corner { display: inline-flex; background: none; border: 0; box-shadow: none; min-height: 0; color: var(--dim); }
+  .btn.fold-act.rel-corner:hover:not(:disabled, [aria-disabled="true"]) { color: var(--text); background: none; }
+  .ver-card .ver-head > .btn.fold-act.rel-corner { position: absolute; right: 46px; padding: 8px; margin: 0; transform: translateY(-50%); order: 4; }
+  .ver-card.folded .ver-head > .btn.fold-act.rel-corner { top: 24px; }
+  .ver-card:not(.folded) .ver-head > .btn.fold-act.rel-corner { top: 28px; }
+  .ver-card .ver-head:has(> .rel-corner) > .btn.fold-act.bell-act { right: 84px; }
+  .ver-card .ver-head:has(> .rel-corner) .fold-title { padding-right: 138px; }
+  .ver-card:not(.folded) .ver-btns:not(:has(> :not(.ph-hide, .ver-upd))) { display: none; }
 }
 /* A newer release or a script that differs from GitHub's: Update keeps its usual button, only its words and
    icon in the link colour (the Overview's Update does the same), so no filled box anywhere but a dialog's confirm */

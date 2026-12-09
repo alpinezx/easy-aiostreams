@@ -12,6 +12,7 @@
 #       (needed: only when an update is waiting for a restart; 1 Monday .. 7 Sunday)
 #   sudo bash /opt/aiostreams/setup-maintenance.sh auto-updates      Caddy and cloudflared updating by themselves:
 #   ... auto-updates off | monthly                                   (off: only when you press Update)
+#   sudo bash /opt/aiostreams/setup-maintenance.sh apt-catch-up      apt's daily security run refreshes old lists first
 #
 # None of the commands ask anything; the control panel's Maintenance page runs
 # them. setup-aiostreams.sh's option 10 and its commands of the same names hand
@@ -141,6 +142,7 @@ do_system_updates() {
     export DEBIAN_FRONTEND=noninteractive
     info "Refreshing the package lists"
     apt-get -q -o DPkg::Lock::Timeout=300 update || error "Couldn't refresh the package lists. Nothing was installed."
+    apt_catch_up || true
     info "Installing updates"
     apt-get -y -q -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
         upgrade --with-new-pkgs || error "The update stopped partway. Run 'sudo apt upgrade' over SSH to see why."
@@ -163,7 +165,33 @@ do_check_updates() {
     export DEBIAN_FRONTEND=noninteractive
     apt-get -q -o DPkg::Lock::Timeout=60 update || error "Couldn't refresh the package lists. Try again in a few minutes."
     touch /var/lib/apt/lists 2>/dev/null || true
+    apt_catch_up || true
     echo "Done."
+}
+
+# After the server has been off, apt's own daily install (unattended-upgrades' security updates)
+# catches up within about an hour of the boot, but on the package lists from before it went off,
+# so it finds nothing new; the lists' own catch-up can come up to 12 hours later, the next install
+# the morning after. This add-on to apt's install service refreshes the lists first. apt's own
+# script decides whether they're old enough (its daily interval), so a fresh list costs nothing
+# and a server with list refreshes turned off stays that way. It lives outside the install
+# folder, so it isn't in a backup: an install, a restore, Check now and Install updates write it.
+APT_CATCHUP_FILE="/etc/systemd/system/apt-daily-upgrade.service.d/easy-aiostreams-refresh.conf"
+apt_catch_up() {
+    [[ -x /usr/lib/apt/apt.systemd.daily ]] || return 0
+    # Not "systemctl cat": it fails while a deleted drop-in is still loaded, and the unit would look missing
+    [[ -e /usr/lib/systemd/system/apt-daily-upgrade.service || -e /lib/systemd/system/apt-daily-upgrade.service || -e /etc/systemd/system/apt-daily-upgrade.service ]] || return 0
+    local want
+    want=$(printf '%s\n' "# Easy AIOStreams (setup-maintenance.sh): refresh old package lists before apt's daily install," \
+        "# so its catch-up after the server was off doesn't run on the lists from before." \
+        "[Service]" "ExecStartPre=-/usr/lib/apt/apt.systemd.daily update")
+    if [[ "$(cat "$APT_CATCHUP_FILE" 2>/dev/null)" == "$want" ]]; then
+        # Right text already there: only make sure systemd has loaded it (an earlier reload may have failed)
+        [[ "$(systemctl show -p NeedDaemonReload --value apt-daily-upgrade.service 2>/dev/null)" == yes ]] && systemctl daemon-reload
+        return 0
+    fi
+    # Chained: called as "apt_catch_up || ...", where set -e doesn't stop a failed step
+    mkdir -p "${APT_CATCHUP_FILE%/*}" && printf '%s\n' "$want" > "$APT_CATCHUP_FILE" && systemctl daemon-reload
 }
 
 # Caps each container's log at 10 MB (3 files) through Docker's own settings
@@ -723,7 +751,8 @@ case "${1:-}" in
         esac
         ;;
     scheduled-auto-update) do_scheduled_auto_update || exit 1 ;;
+    apt-catch-up) apt_catch_up || error "Couldn't write the drop-in in /etc/systemd/system. Check that folder, then run: sudo systemctl daemon-reload" ;;
     "") maintenance_menu ;;
-    *) error "Unknown command '$1'. Use: free-space, system-updates, check-updates, log-limits, restart-schedule or auto-updates, or nothing for the menu." ;;
+    *) error "Unknown command '$1'. Use: free-space, system-updates, check-updates, log-limits, restart-schedule, auto-updates or apt-catch-up, or nothing for the menu." ;;
 esac
 exit 0
