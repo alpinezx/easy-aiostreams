@@ -250,6 +250,9 @@ export function setMaint(m) {
   maint = m;
   pill();
 }
+// The Overview passes on which add-ons have a newer release (it holds their release lists)
+let addons = [];
+export function setAddons(a) { addons = a || []; }
 function upItems() {
   const rows = (last && last.status && last.status.scripts) || statusScripts || [];
   const n = cmp && cmp.files && !cmp.error ? rows.filter((x) => x.present && differs(x)).length : 0;
@@ -265,6 +268,14 @@ function upItems() {
   for (const i of prox.filter((x) => x.old)) {
     items.push({ ...row(i),
       line: `${i.running} is over 10 months old, and Cloudflare stops supporting a release after about a year. ${i.latest} is out.` });
+  }
+  // Add-ons with a newer release: one is named, more are counted, so the pill stays short however many are installed
+  if (addons.length === 1) {
+    const a = addons[0];
+    items.push({ short: a.name, title: a.name, line: a.line, page: "overview", go: a.go });
+  } else if (addons.length) {
+    items.push({ short: `${addons.length} add-ons`, title: "Add-ons", page: "overview", go: addons[0].go,
+      line: addons.map((a) => `${a.name} ${a.tag}`).join(", ") + " out." });
   }
   for (const i of prox.filter((x) => !x.old).sort((a, b) => (a.id === "caddy" ? 0 : 1) - (b.id === "caddy" ? 0 : 1))) {
     items.push(row(i));
@@ -293,6 +304,8 @@ export function pill() {
     el.title = items.map((i) => `${i.title}: ${i.line}`).join(" · ");
     // Straight to the most important one's page; once that's dealt with, the pill moves on to the next
     el.href = `#${items[0].page}`;
+    // An add-on first: its card, opened and scrolled to, rather than a page
+    el.onclick = items[0].go ? (e) => { e.preventDefault(); items[0].go(); } : null;
   }
 }
 
