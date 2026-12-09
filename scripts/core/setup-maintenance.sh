@@ -179,12 +179,17 @@ do_check_updates() {
 APT_CATCHUP_FILE="/etc/systemd/system/apt-daily-upgrade.service.d/easy-aiostreams-refresh.conf"
 apt_catch_up() {
     [[ -x /usr/lib/apt/apt.systemd.daily ]] || return 0
-    systemctl cat apt-daily-upgrade.service >/dev/null 2>&1 || return 0
+    # Not "systemctl cat": it fails while a deleted drop-in is still loaded, and the unit would look missing
+    [[ -e /usr/lib/systemd/system/apt-daily-upgrade.service || -e /lib/systemd/system/apt-daily-upgrade.service || -e /etc/systemd/system/apt-daily-upgrade.service ]] || return 0
     local want
     want=$(printf '%s\n' "# Easy AIOStreams (setup-maintenance.sh): refresh old package lists before apt's daily install," \
         "# so its catch-up after the server was off doesn't run on the lists from before." \
         "[Service]" "ExecStartPre=-/usr/lib/apt/apt.systemd.daily update")
-    [[ "$(cat "$APT_CATCHUP_FILE" 2>/dev/null)" == "$want" ]] && return 0
+    if [[ "$(cat "$APT_CATCHUP_FILE" 2>/dev/null)" == "$want" ]]; then
+        # Right text already there: only make sure systemd has loaded it (an earlier reload may have failed)
+        [[ "$(systemctl show -p NeedDaemonReload --value apt-daily-upgrade.service 2>/dev/null)" == yes ]] && systemctl daemon-reload
+        return 0
+    fi
     # Chained: called as "apt_catch_up || ...", where set -e doesn't stop a failed step
     mkdir -p "${APT_CATCHUP_FILE%/*}" && printf '%s\n' "$want" > "$APT_CATCHUP_FILE" && systemctl daemon-reload
 }
@@ -746,7 +751,7 @@ case "${1:-}" in
         esac
         ;;
     scheduled-auto-update) do_scheduled_auto_update || exit 1 ;;
-    apt-catch-up) apt_catch_up || error "Couldn't set it up. See: systemctl cat apt-daily-upgrade.service" ;;
+    apt-catch-up) apt_catch_up || error "Couldn't write the drop-in in /etc/systemd/system. Check that folder, then run: sudo systemctl daemon-reload" ;;
     "") maintenance_menu ;;
     *) error "Unknown command '$1'. Use: free-space, system-updates, check-updates, log-limits, restart-schedule, auto-updates or apt-catch-up, or nothing for the menu." ;;
 esac
