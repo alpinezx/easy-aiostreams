@@ -4,10 +4,11 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 9 December 2026
 
+- **Fixed:** After the server has been off, the system's automatic security updates no longer wait a day or more to install. (Scripts only)
 - All releases is an icon beside Update on every add-on card and the VPN card on phones. (Panel 1.75.0)
 - Dashboard and Configure sit on a line of their own, a little lower, on phones. (Panel 1.75.0)
 - The VPN card on phones shows Connected at the bottom left. (Panel 1.75.0)
-- AIOManager's Sign-ups open shows as plain amber text, above Up to date on wider screens.
+- AIOManager's Sign-ups open shows as plain amber text, above Up to date on wider screens. (Panel 1.75.0)
 - The updates chip says "security updates", in slightly smaller text on phones. (Panel 1.75.0)
 
 ## 4 December 2026
