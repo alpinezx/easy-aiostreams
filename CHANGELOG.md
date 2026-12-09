@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 9 December 2026
 
+- A click on the updates pill flashes every card with something waiting, on the Overview, Maintenance or Scripts, and leaves cards folded. (Panel 1.76.2, [#263](https://github.com/alpinezx/easy-aiostreams/pull/263))
 - **Fixed:** The updates pill opens the add-on card highest on the page, and names add-ons whose card is hidden. (Panel 1.76.1, [#262](https://github.com/alpinezx/easy-aiostreams/pull/262))
 - The updates pill at the top of the Overview now also counts add-ons with a newer release (gluetun included), and on phones it has a line of its own. (Panel 1.76.0, [#261](https://github.com/alpinezx/easy-aiostreams/pull/261))
 - **Fixed:** After the server has been off, the system's automatic security updates no longer wait a day or more to install. (Scripts only, [#260](https://github.com/alpinezx/easy-aiostreams/pull/260))

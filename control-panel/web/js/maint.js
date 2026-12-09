@@ -606,7 +606,9 @@ function render(force) {
   editing = false;
   const open = !!(root.querySelector(".maint-last") || {}).open;   // keep the output open across refreshes
   clear(root);
-  root.append(h("div", { class: "maint-grid" }, updates(last), proxies(last), rs && rs.available ? restart(rs) : null, space(last)));
+  const upd = updates(last);
+  upd.classList.add("upd-card");   // for the Overview's updates pill, which flashes it
+  root.append(h("div", { class: "maint-grid" }, upd, proxies(last), rs && rs.available ? restart(rs) : null, space(last)));
   const run = lastRun(last);
   if (run) root.append(run);
   if (open && root.querySelector(".maint-last")) root.querySelector(".maint-last").open = true;

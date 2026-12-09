@@ -1,4 +1,4 @@
-import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, greyed, andList } from "./util.js";
+import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, greyed, andList, spotlight } from "./util.js";
 import { runAction, openJob, rebootServer, restartService, restartPanel, ask } from "./actions.js";
 import { openReleases, remember, behind } from "./releases.js";
 import { days, todayLine, parseCheck } from "./alerts.js";
@@ -622,24 +622,12 @@ function shownCard(id) {
   return card && card.getClientRects().length ? card : null;
 }
 
-// The pill's click: the waiting add-on whose card is highest on the page, so it follows the user's own order.
+// The pill's click: the highest of the waiting add-ons' cards is scrolled to, and each of them flashes, so it
+// follows the user's own order. A folded card stays folded (its one line has the new version and Update).
 // When every one of them is hidden, their page instead (gluetun's is VPN, the rest Add-ons).
 function openFirst(ids) {
-  const shown = ids.filter(shownCard).sort((a, b) => shownCard(a).getBoundingClientRect().top - shownCard(b).getBoundingClientRect().top);
-  if (shown.length) openCard(shown[0]);
+  if (ids.some(shownCard)) spotlight(ids.map((id) => () => shownCard(id)));
   else location.hash = ids.every((id) => id === "vpn") ? "#vpn" : "#addons";
-}
-
-// Open a card if it's folded, then bring it into view
-function openCard(id) {
-  if (isFolded(id)) {
-    folds[id] = false;
-    try { localStorage.setItem(foldKey(id), "0"); } catch (_) {}
-    if (lastSt) render(lastSt, lastGoLogs);
-  }
-  const t = document.querySelector(`.fold-toggle[data-fold="${id}"]`);
-  const card = t && t.closest("section");
-  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 // When sign-ups close, in the viewer's own time
