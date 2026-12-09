@@ -583,7 +583,7 @@ function addonUpdates(st) {
     if (!list || !list.releases || !list.releases.length || !running || isMuted(id)) return;
     const top = behind(list, running).newer[0];
     if (!top) return;
-    out.push({ id, name, tag: nightly ? "a newer nightly" : top.tag, go: () => openCard(id),
+    out.push({ id, name, tag: nightly ? "a newer nightly" : top.tag,
       line: nightly ? "A newer nightly is out." : `${top.tag} is out; this server runs ${running}.` });
   };
   if (st.version) add("aiostreams", "AIOStreams", rel, runningTag(st), relChannel(st) === "nightly");
@@ -592,10 +592,28 @@ function addonUpdates(st) {
   if (st.mediaflow && st.mediaflow.version) add("mediaflow", "MediaFlow", mfRel.list, `v${st.mediaflow.version}`);
   // gluetun, from the VPN card (it has no bell, so it always counts while the VPN is on)
   if (st.vpn === "on" && vpnInfo && vpnInfo.version) add("vpn", "gluetun", glRel.list, `v${vpnInfo.version}`);
+  // Every one goes to the same place, worked out at the click, as the layout may have changed since
+  const ids = out.map((a) => a.id);
+  for (const a of out) a.go = () => openFirst(ids);
   return out;
 }
 
-// The pill's way to an add-on: open its card if it's folded, then bring it into view
+// A card as it stands on the page: its section, or null when it isn't there or is hidden (Edit the Overview)
+function shownCard(id) {
+  const t = document.querySelector(`.fold-toggle[data-fold="${id}"]`);
+  const card = t && t.closest("section");
+  return card && card.getClientRects().length ? card : null;
+}
+
+// The pill's click: the waiting add-on whose card is highest on the page, so it follows the user's own order.
+// When every one of them is hidden, their page instead (gluetun's is VPN, the rest Add-ons).
+function openFirst(ids) {
+  const shown = ids.filter(shownCard).sort((a, b) => shownCard(a).getBoundingClientRect().top - shownCard(b).getBoundingClientRect().top);
+  if (shown.length) openCard(shown[0]);
+  else location.hash = ids.every((id) => id === "vpn") ? "#vpn" : "#addons";
+}
+
+// Open a card if it's folded, then bring it into view
 function openCard(id) {
   if (isFolded(id)) {
     folds[id] = false;
