@@ -2999,12 +2999,19 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 /* The Overview's updates pill (scripts.js pill) */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
+/* Wide screens: 2px down, so it centres on the headline's lowercase letters ("running"), not its line box */
+@media (min-width: 721px) { .hero-head > .scripts-pill { position: relative; top: 2px; } }
 /* Phones: the pill always on its own line under the headline, starting under the lamp,
    so a longer headline never moves it */
 @media (max-width: 720px) {
   .hero-head > .hero-title { flex: 1 1 100%; }
-  .hero-head > .scripts-pill { margin: -14px 0 0; }
-  /* half a pixel smaller, so the longest wording ("2 security updates + Caddy + 1 script") stays on one line */
+  /* A full-width box of its own between the headline and Fold all, so a long one wraps neatly rather than
+     as a squashed pill; hidden, it takes no room and the page closes up again */
+  .hero-head > .scripts-pill { flex: 1 1 100%; margin: -8px 0 -4px; padding: 8px 12px; border-radius: 10px;
+    align-items: flex-start; line-height: 1.45; }
+  .scripts-pill > .st-i { flex: none; margin-top: .22em; }
+  /* half a pixel smaller, so the longest wording ("12 security updates + 5 add-ons + Caddy + Cloudflare + 12 scripts")
+     stays within two lines on a narrow phone */
   .scripts-pill { font-size: calc(.88rem - .5px); }
 }
 /* Bins (delete, clear, remove, reset) are found by their own drawing (the plain bin, nothing inside), so any

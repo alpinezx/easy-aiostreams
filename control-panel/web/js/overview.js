@@ -2,7 +2,7 @@ import { $, h, clear, setText, fmtDur, fmtBytes, api, toast, ago, Ago, extIcon, 
 import { runAction, openJob, rebootServer, restartService, restartPanel, ask } from "./actions.js";
 import { openReleases, remember, behind } from "./releases.js";
 import { days, todayLine, parseCheck } from "./alerts.js";
-import { pill as scriptsPill, showChangelog } from "./scripts.js";
+import { pill as scriptsPill, setAddons, showChangelog } from "./scripts.js";
 import { scheduleText } from "./activity.js";
 import { applyLayout, openLayout } from "./layout.js";
 import { countryName } from "./vpn.js";
@@ -374,7 +374,9 @@ function hero(st) {
     JSON.stringify(st.aiometadata || null), isFolded("aiometadata"),
     JSON.stringify(st.aiomanager || null), isFolded("aiomanager"), mgrRel.loading, mgrRel.list && mgrRel.list.checked_at,
     JSON.stringify(st.mediaflow || null), isFolded("mediaflow"), mfRel.loading, mfRel.list && mfRel.list.checked_at,
-    CARD_FOLDS.map(isFolded).join(""), (st.muted || []).join(",")].join("|");
+    CARD_FOLDS.map(isFolded).join(""), (st.muted || []).join(","),
+    // gluetun's version and releases, for the updates pill
+    vpnInfo && vpnInfo.version, glRel.list && glRel.list.checked_at].join("|");
   rebuild("#hero", key, (el) => {
     // The headline, and after it the "Script updates" pill while a setup script here differs
     // from GitHub (it drops below the headline when they don't fit on one line).
@@ -398,6 +400,7 @@ function hero(st) {
             title: "The changes since this panel's version, from the project's changelog", onclick: showChangelog },
             h("span", { class: "fa-word", text: "What's new" })),
           editBtn())) : null));
+    setAddons(addonUpdates(st));
     scriptsPill();
     // The certificate lives in This server; it comes up here only when it needs attention.
     const wc = worstCert(st);
@@ -570,6 +573,38 @@ function addonVerCard(st, avail, o) {
       h("div", { class: "ver-right" },
         col(latest, top && top.published ? `Released ${ago(Date.parse(top.published) / 1000)}` : list ? `Checked ${ago(rel.checked_at)}` : "", o.deskNote),
         h("div", { class: "ver-btns" }, updBtn, relText))));
+}
+
+// The add-ons with a newer release out, for the updates pill at the top, in card order. Left out: one whose
+// update alerts are off (its bell), one still being checked or that couldn't be, and an unpinned MediaFlow.
+function addonUpdates(st) {
+  const out = [];
+  const add = (id, name, list, running, nightly) => {
+    if (!list || !list.releases || !list.releases.length || !running || isMuted(id)) return;
+    const top = behind(list, running).newer[0];
+    if (!top) return;
+    out.push({ id, name, tag: nightly ? "a newer nightly" : top.tag, go: () => openCard(id),
+      line: nightly ? "A newer nightly is out." : `${top.tag} is out; this server runs ${running}.` });
+  };
+  if (st.version) add("aiostreams", "AIOStreams", rel, runningTag(st), relChannel(st) === "nightly");
+  if (st.aiometadata) add("aiometadata", "AIOMetadata", metaRel, `v${st.aiometadata.version}`);
+  if (st.aiomanager && st.aiomanager.version) add("aiomanager", "AIOManager", mgrRel.list, `v${st.aiomanager.version}`);
+  if (st.mediaflow && st.mediaflow.version) add("mediaflow", "MediaFlow", mfRel.list, `v${st.mediaflow.version}`);
+  // gluetun, from the VPN card (it has no bell, so it always counts while the VPN is on)
+  if (st.vpn === "on" && vpnInfo && vpnInfo.version) add("vpn", "gluetun", glRel.list, `v${vpnInfo.version}`);
+  return out;
+}
+
+// The pill's way to an add-on: open its card if it's folded, then bring it into view
+function openCard(id) {
+  if (isFolded(id)) {
+    folds[id] = false;
+    try { localStorage.setItem(foldKey(id), "0"); } catch (_) {}
+    if (lastSt) render(lastSt, lastGoLogs);
+  }
+  const t = document.querySelector(`.fold-toggle[data-fold="${id}"]`);
+  const card = t && t.closest("section");
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 // When sign-ups close, in the viewer's own time
