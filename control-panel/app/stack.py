@@ -1389,8 +1389,8 @@ class Backend:
     _upd_cache: tuple[str, float, dict | None] = ("", 0.0, None)
 
     def _maint_updates_cached(self, force: bool = False) -> dict:
-        # Debian has no update-success-stamp: stat then fails for it, and _on_host drops the
-        # whole answer on a failure, so the lines it did print must still count
+        # update-success-stamp can be missing (no apt daily jobs): stat then fails for it, and _on_host
+        # drops the whole answer on a failure, so the lines it did print must still count
         mark = self._on_host("sh", "-c", f"stat -c %n:%Y {self._APT_MARKS} 2>/dev/null || true").strip()
         was, at, hit = self._upd_cache
         if hit is not None and not force and mark and mark == was and time.time() - at < 12 * 3600:
@@ -1447,13 +1447,22 @@ class Backend:
                 now = [l for l in lines if l.split("/", 1)[0] in ready]
                 phased, lines = len(lines) - len(now), now
         now_names = {l.split("/", 1)[0] for l in lines}
-        stamp = self._on_host("sh", "-c", "stat -c %Y /var/lib/apt/periodic/update-success-stamp 2>/dev/null "
-                                       "|| stat -c %Y /var/lib/apt/lists 2>/dev/null").strip()
         return {"available": True, "os": os_name, "count": len(lines), "security": sum("-security" in l for l in lines), "phased": phased,
                 "packages": upgradable_packages(everything, now_names),
                 "installed": self._last_installed(),
                 "reboot": self.reboot_needed(),
-                "checked_at": int(stamp) if stamp.isdigit() else None}
+                "checked_at": self._apt_checked()}
+
+    def _apt_checked(self) -> int | None:
+        """When apt last refreshed its package lists: the newer of apt's success stamp and the lists folder.
+        Ubuntu's apt update writes the stamp every time; Debian's writes it only in apt's own daily refresh, so
+        after Check now (setup-maintenance.sh touches the lists folder) the folder is the newer one."""
+        # One of them can be missing (no stamp without apt's daily jobs): stat then fails, and _on_host
+        # drops the whole answer on a failure, so the line it did print must still count
+        out = self._on_host("sh", "-c", "stat -c %Y /var/lib/apt/periodic/update-success-stamp /var/lib/apt/lists "
+                                        "2>/dev/null || true")
+        times = [int(t) for t in out.split() if t.isdigit()]
+        return max(times) if times else None
 
     def _maint_logs(self) -> dict:
         conf = self._on_host("sh", "-c", "cat /etc/docker/daemon.json 2>/dev/null")

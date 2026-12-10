@@ -1156,6 +1156,7 @@ def test_maintenance_leaves_phased_updates_out():
         ns.reboot_needed = lambda: stack.Backend.reboot_needed(ns)
         ns._host_os = lambda: stack.Backend._host_os(ns)
         ns._last_installed = lambda: stack.Backend._last_installed(ns)
+        ns._apt_checked = lambda: stack.Backend._apt_checked(ns)
         return ns
     os_release = 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\nID=debian\n'
     u = stack.Backend._maint_updates(host({"apt": listing, "apt-get": sim, "sh": "", "cat": os_release}))
@@ -1334,12 +1335,31 @@ def test_the_updates_check_is_kept_until_apt_changes():
     marks["m"] = ""
     get(); get()
     assert len(runs) == 6                                       # can't tell: never reused
-    # Debian has no update-success-stamp: stat fails for that one, and the look must still
+    # update-success-stamp can be missing: stat fails for that one, and the look must still
     # succeed (_on_host returns nothing on a failure, which would never reuse the answer)
     cmds = []
     ns._on_host = lambda *a, **k: cmds.append(a) or "x"
     get()
     assert cmds[0][-1].rstrip().endswith("|| true")
+
+
+def test_checked_is_the_newer_of_apts_stamp_and_lists():
+    """Debian's apt update leaves apt's success stamp alone (only apt's daily refresh writes it), while
+    Check now marks the lists folder: Checked must follow whichever is newer, or it stays days old."""
+    from types import SimpleNamespace
+    from app import stack
+    cmds, out = [], {"v": ""}
+    ns = SimpleNamespace(_on_host=lambda *a, **k: cmds.append(a) or out["v"])
+    out["v"] = "1000\n2000\n"                       # stamp 4 days old, lists just touched by Check now
+    assert stack.Backend._apt_checked(ns) == 2000
+    out["v"] = "3000\n2000\n"                       # Ubuntu: the stamp is the newer
+    assert stack.Backend._apt_checked(ns) == 3000
+    out["v"] = "2000\n"                             # no stamp at all
+    assert stack.Backend._apt_checked(ns) == 2000
+    out["v"] = ""                                   # can't tell
+    assert stack.Backend._apt_checked(ns) is None
+    # One missing file mustn't throw the other's time away
+    assert cmds[0][-1].rstrip().endswith("|| true") and "update-success-stamp" in cmds[0][-1] and "/var/lib/apt/lists" in cmds[0][-1]
 
 
 def test_a_background_tab_doesnt_keep_the_figures_sampled(client):
