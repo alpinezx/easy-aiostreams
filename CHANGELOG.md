@@ -4,7 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 10 December 2026
 
-- **Fixed:** The updates pill's card flash is a softer, shorter glow that no longer blinks partway through. (Panel 1.76.3)
+- **Fixed:** The updates pill's card flash is a softer, shorter glow that no longer blinks partway through. (Panel 1.76.3, [#264](https://github.com/alpinezx/easy-aiostreams/pull/264))
 
 ## 9 December 2026
 
