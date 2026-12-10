@@ -2,6 +2,11 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 10 December 2026
+
+- System updates has one button for its full list, List updates, and on phones the last install sits beside Check now. (Panel 1.76.4, [#264](https://github.com/alpinezx/easy-aiostreams/pull/264))
+- **Fixed:** The updates pill's card flash is a softer, shorter glow that no longer blinks partway through. (Panel 1.76.3, [#264](https://github.com/alpinezx/easy-aiostreams/pull/264))
+
 ## 9 December 2026
 
 - A click on the updates pill flashes every card with something waiting, on the Overview, Maintenance or Scripts, and leaves cards folded. (Panel 1.76.2, [#263](https://github.com/alpinezx/easy-aiostreams/pull/263))

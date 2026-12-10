@@ -2288,6 +2288,8 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .upd-peek .upd-peek-label { grid-column: 1 / -1; align-self: end; }
 .upd-peek .upd-peek-label:not(:first-child) { margin-top: 6px; }
 .upd-peek .upd-peek-label.sec { color: var(--warn); }
+/* A failed last install (maint.js marks its line) */
+.upd-peek .upd-last.warn, .upd-peek .upd-peek-last.warn, .upd-peek .upd-peek-head.warn { color: var(--warn); }
 .upd-peek .upd-ver { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upd-peek .upd-more { margin-top: 10px; font-size: .84rem; }
 .upd-peek.empty p { margin: 0; font-size: .88rem; }
@@ -2304,12 +2306,20 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .upd-peek.empty { display: none; }
   .upd-peek-row { padding: 10px 0 2px; }
   .upd-tog { font-size: .82rem; }   /* Show output and List updates are this size on a phone */
-  /* Check now at the right of What's waiting, ending on the card's text line */
+  /* Check now at the right of Show last, ending on the card's text line */
   .upd-pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  /* The last install on two fixed lines ("Last install", then when and how it ended, never wrapped), Check now level with
+     the first */
+  .upd-pair.upd-last-pair { align-items: baseline; flex-wrap: wrap; row-gap: 10px; }
+  /* Check now whole; with large text and no room left, it goes under the two lines, still at the right */
+  .upd-last-pair > .upd-check { white-space: nowrap; margin-left: auto; }
+  .upd-peek-row:has(> .upd-last-pair, > .upd-last) { padding: 12px 0 16px; }   /* clear of the line above, more room before Install updates */
+  .upd-last { margin: 0; font-size: .84rem; line-height: 1.5; color: var(--dim); }
+  .upd-last > span { display: block; white-space: nowrap; }
 }
 .upd-tog:disabled { opacity: .6; cursor: default; text-decoration: none; }
 /* Round icons read larger than square ones, so drawn smaller than the list icon beside it (16px); 14px rather than
-   the usual 12px, as What's waiting's wide list opposite it reads large */
+   the usual 12px, as Show last's wide list opposite it reads large */
 .upd-check .upd-tog-ic svg { width: 14px; height: 14px; margin-left: 1px; stroke-width: 2.3; }
 /* (2.3 at 14px draws about the same 1.33px line as the 16px icons beside it; 2 looked thin and broken) */
 @media (max-width: 720px) {
@@ -2999,10 +3009,17 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 /* The Overview's updates pill (scripts.js pill) */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
-/* The card a click on the pill scrolls to: one soft accent ring, starting once the scroll has mostly settled */
-.card-flash { animation: card-flash 1.4s ease-out .35s; }
+/* The card a click on the pill scrolls to: a soft accent glow, starting once the scroll has mostly settled.
+   The glow is painted once on an overlay and only its opacity is animated (cheaper than animating a blurred
+   box-shadow). --flash-delay is set by util.js flash(). */
+.card-flash { position: relative; }
+.card-flash::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 16px 1.5px color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: card-flash 1.6s ease-in-out var(--flash-delay, .22s);
+}
 @keyframes card-flash {
-  20%, 55% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft); }
+  23.4%, 42.2% { opacity: 1; }   /* in over .375s, held to .675s, then a .925s fade */
 }
 /* Wide screens: 2px down, so it centres on the headline's lowercase letters ("running"), not its line box */
 @media (min-width: 721px) { .hero-head > .scripts-pill { position: relative; top: 2px; } }

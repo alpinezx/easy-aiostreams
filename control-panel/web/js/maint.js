@@ -104,7 +104,6 @@ function updates(m) {
   // Its explanation sits on the figure too, for a desktop card without the line under it
   if (u.phased) waiting.querySelector(".stat-value").title = waiting.querySelector(".ver-sub").title;
   const desk = !PHONE_Q.matches;
-  const waitingNow = pk.some((p) => !p.phased);
   const install = button("maint.updates", u.count > 0, "No updates are waiting. They show here when there are some.");
   // Updates waiting: its words in the link colour, like Caddy's Update when a newer release is out
   if (install && u.count > 0) install.classList.add("upd-new");
@@ -119,18 +118,15 @@ function updates(m) {
     ((b) => (pk.length ? b : greyed(b, "No updates are waiting, so there's nothing to list.")))(
       h("button", { class: "btn small maint-list", type: "button", text: "List updates",
         title: "Which packages are waiting, and their versions", onclick: () => openUpdates(u) })),
-    // A computer's What's waiting: after List updates in the foot, rather than heading the preview rows
-    desk && waitingNow ? listOpen("What's waiting", "The waiting updates, in full", () => openUpdates(u)) : null,
     desk ? checkBtn(m) : null,
   ];
   // A computer: the plain buttons from the card's left edge, Reboot server (when needed) then Install updates at the right.
-  // The last install's line moves up beside the first row of the preview. A phone keeps its foot as it was.
-  const note = hasLast || desk ? "" : lastLine(j);
+  // The last install's line sits in the preview: beside its first row on a computer, beside Check now on a phone
   const c = card(["System updates", u.os], [
     waiting,
     stat("Restart", u.reboot ? "Needed" : "Not needed", "", u.reboot ? "warn" : ""),
     checked,
-  ], note, ...(desk ? [...plain, reboot, install] : [install, ...plain, reboot]));
+  ], "", ...(desk ? [...plain, reboot, install] : [install, ...plain, reboot]));
   c.classList.add("fs-spread");   // desktop: the three figures spread across the card, Checked at its right edge
   if (desk) {
     c.classList.add("upd-split");
@@ -139,7 +135,7 @@ function updates(m) {
   c.insertBefore(updPeek(u, pk, j, desk ? null : checkBtn(m, true)), c.querySelector(".card-foot"));
   // a failed install is seen without opening anything
   const failLine = j && !j.running && j.code !== 0
-    ? c.querySelector(".maint-foot > .dim:not(:empty)") || c.querySelector(".upd-peek-last") || c.querySelector(".upd-peek-head") : null;
+    ? c.querySelector(".upd-last") || c.querySelector(".upd-peek-last") || c.querySelector(".upd-peek-head") : null;
   if (failLine) failLine.classList.add("warn");
   return c;
 }
@@ -147,7 +143,7 @@ function updates(m) {
 // Check now: apt update on the server, only when pressed (apt refreshes its lists by itself about once a day,
 // later when the server was off). Hidden until the server's setup-maintenance.sh has the command.
 let checking = false;
-// A computer: in the card's foot. A phone: at the right of What's waiting (or Show last), drawn like it.
+// A computer: in the card's foot. A phone: at the right of the last install's lines (or Show last), drawn like Show last.
 function checkBtn(m, phone) {
   if (!m.can_check) return null;
   const word = checking ? "Checking…" : "Check now";
@@ -218,12 +214,20 @@ function updPeek(u, pk, j, chk) {
   const now = pk.filter((p) => !p.phased);
   // A phone's Check now at the right of the line that opens the drawer
   const pair = (open) => (chk ? h("div", { class: "upd-pair" }, open, chk) : open);
+  // A phone with updates waiting (or nothing to show): the last install on two lines, Check now at their right.
+  // The full list is List updates in the card's foot.
+  const lastRow = () => {
+    const [a, b] = lastLines(j);
+    if (!a && !chk) return h("div", { class: "upd-peek empty" });   // nothing for the row (hidden on a phone)
+    const last = a ? h("p", { class: "upd-last" }, h("span", { text: a }), h("span", { text: b })) : h("span", {});
+    return h("div", { class: "upd-peek upd-peek-row" }, chk ? h("div", { class: "upd-pair upd-last-pair" }, last, chk) : last);
+  };
   if (now.length) {
     const hidden = Math.max(0, now.length - PEEK);
     const bits = [hidden ? `${hidden} more waiting` : "", u.phased ? `${u.phased} phasing in` : ""].filter(Boolean).join(", ");
     const open = () => openUpdates(u);
-    if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, pair(peekOpen("What's waiting", open)));
-    // What's waiting itself is in the card's foot; the last install's line sits at the right of the first row
+    if (PHONE_Q.matches) return lastRow();
+    // The full list is List updates in the card's foot; the last install's line sits at the right of the first row
     const grid = peekRows(now);
     if (j) {
       const line = h("span", { class: "dim upd-peek-last", text: lastLine(j) });
@@ -237,7 +241,7 @@ function updPeek(u, pk, j, chk) {
   const done = u.installed;
   const phasing = u.phased ? ` ${u.phased} more ${u.phased === 1 ? "is" : "are"} phasing in.` : "";
   if (!done || !done.packages.length) {
-    if (chk) return h("div", { class: "upd-peek upd-peek-row" }, pair(h("span", {})));
+    if (PHONE_Q.matches && (chk || j)) return lastRow();
     return h("div", { class: "upd-peek empty" }, h("p", { class: "dim", text: `Nothing waiting.${phasing}` }));
   }
   const more = done.count - PEEK;
@@ -564,7 +568,14 @@ async function releaseNotes(i) {
 function lastLine(j) {
   if (!j) return "";
   const when = `${j.running ? "started " : ""}${ago(j.at)}`;
-  return j.running ? `Installing, ${when}` : j.code === 0 ? `Last install ${when}, finished` : `Last install ${when} failed`;
+  return j.running ? `Installing, ${when}` : j.code === 0 ? `Last install ${when}, finished` : `Last install ${when}, failed`;
+}
+
+// The same, as a phone's two lines: what happened, then when (the second line never wraps)
+function lastLines(j) {
+  if (!j) return ["", ""];
+  if (j.running) return ["Installing", `started ${ago(j.at)}`];
+  return ["Last install", `${ago(j.at)}, ${j.code === 0 ? "finished" : "failed"}`];
 }
 
 function lastRun(m) {
