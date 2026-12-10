@@ -2999,10 +2999,17 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 /* The Overview's updates pill (scripts.js pill) */
 .scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
-/* The card a click on the pill scrolls to: one soft accent ring, starting once the scroll has mostly settled */
-.card-flash { animation: card-flash 1.4s ease-out .35s; }
+/* The card a click on the pill scrolls to: a soft accent glow, starting once the scroll has mostly settled.
+   The glow is painted once on an overlay and only its opacity is animated (cheaper than animating a blurred
+   box-shadow). --flash-delay is set by util.js flash(). */
+.card-flash { position: relative; }
+.card-flash::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 16px 1.5px color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: card-flash 1.6s ease-in-out var(--flash-delay, .22s);
+}
 @keyframes card-flash {
-  20%, 55% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft); }
+  23.4%, 42.2% { opacity: 1; }   /* in over .375s, held to .675s, then a .925s fade */
 }
 /* Wide screens: 2px down, so it centres on the headline's lowercase letters ("running"), not its line box */
 @media (min-width: 721px) { .hero-head > .scripts-pill { position: relative; top: 2px; } }

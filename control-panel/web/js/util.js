@@ -175,9 +175,13 @@ export function toast(text, bad = false, ms = 0) {
   return t;   // a caller that waits on something long keeps it to remove when the wait is over
 }
 
-// One soft accent ring around a card (app.css .card-flash), so the eye finds it; a second call restarts it
-export function flash(el) {
+const FLASH_DELAY = 220;   // ms; the same as app.css's default for --flash-delay
+
+// One soft accent glow around a card (app.css .card-flash), so the eye finds it; a second call restarts it
+// `elapsed` (ms): the flash is carrying on from a card that was drawn again, so it joins at that point
+export function flash(el, elapsed = 0) {
   el.classList.remove("card-flash");
+  el.style.setProperty("--flash-delay", `${FLASH_DELAY - elapsed}ms`);
   void el.offsetWidth;
   el.classList.add("card-flash");
   // Only its own flash's end: animations inside the card bubble up here too
@@ -193,19 +197,37 @@ export function flash(el) {
 // and every one flashes. finders each return a card, a list of them, or nothing. A page that draws its cards
 // again while it loads (Maintenance shows what it had, then what it found) gets its new ones caught too.
 export function spotlight(finders) {
-  const find = () => finders.flatMap((f) => [].concat(f() || [])).filter((e) => e && e.getClientRects().length);
+  const find = () => finders.map((f) => [].concat(f() || []).filter((e) => e && e.getClientRects().length));
   const seen = new WeakSet();
+  const started = {};   // "finder.position" -> the card flashing there and when its flash began
   let lead = null, since = null, tries = 0;
+  const look = () => {
+    const found = find();
+    const els = found.flat();
+    if (!els.length) return;
+    if (since == null) since = Date.now();
+    const first = els.slice().sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    if (first !== lead) { lead = first; first.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    // A card drawn again mid-flash (Maintenance shows what it had, then what it found) carries the flash on
+    // from where its predecessor was, so it doesn't pulse twice
+    found.forEach((list, i) => list.forEach((e, j) => {
+      if (seen.has(e)) return;
+      seen.add(e);
+      const prev = started[`${i}.${j}`];
+      const elapsed = prev && !prev.el.isConnected ? Date.now() - prev.at : 0;
+      flash(e, elapsed);
+      started[`${i}.${j}`] = { el: e, at: Date.now() - elapsed };
+    }));
+  };
+  // Redraws are caught as they happen (before the next frame is drawn), so a new card never shows a frame
+  // without the glow; waiting for the next tick left a gap where it blinked out and came back
+  const watch = new MutationObserver(look);
+  watch.observe(document.body, { childList: true, subtree: true });
   const tick = () => {
-    const els = find();
-    if (els.length) {
-      if (since == null) since = Date.now();
-      const first = els.slice().sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
-      if (first !== lead) { lead = first; first.scrollIntoView({ behavior: "smooth", block: "center" }); }
-      for (const e of els) if (!seen.has(e)) { seen.add(e); flash(e); }
-    }
+    look();
     // Up to 9 s for a slow page to load (Maintenance asks the server), then 2.5 s of catching its redraws
     if (since == null ? ++tries < 60 : Date.now() - since < 2500) setTimeout(tick, 150);
+    else watch.disconnect();
   };
   tick();
 }
