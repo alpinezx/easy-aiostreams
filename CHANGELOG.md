@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 10 December 2026
 
+- System updates on phones looks the same whether updates are waiting or not. (Panel 1.76.5)
 - System updates has one button for its full list, List updates, and on phones the last install sits beside Check now. (Panel 1.76.4, [#264](https://github.com/alpinezx/easy-aiostreams/pull/264))
 - **Fixed:** The updates pill's card flash is a softer, shorter glow that no longer blinks partway through. (Panel 1.76.3, [#264](https://github.com/alpinezx/easy-aiostreams/pull/264))
 

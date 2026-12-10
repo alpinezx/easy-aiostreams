@@ -2289,7 +2289,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
 .upd-peek .upd-peek-label:not(:first-child) { margin-top: 6px; }
 .upd-peek .upd-peek-label.sec { color: var(--warn); }
 /* A failed last install (maint.js marks its line) */
-.upd-peek .upd-last.warn, .upd-peek .upd-peek-last.warn, .upd-peek .upd-peek-head.warn { color: var(--warn); }
+.upd-peek .upd-peek-last.warn, .upd-peek .upd-peek-head.warn { color: var(--warn); }
 .upd-peek .upd-ver { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upd-peek .upd-more { margin-top: 10px; font-size: .84rem; }
 .upd-peek.empty p { margin: 0; font-size: .88rem; }
@@ -2308,14 +2308,6 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .upd-tog { font-size: .82rem; }   /* Show output and List updates are this size on a phone */
   /* Check now at the right of Show last, ending on the card's text line */
   .upd-pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  /* The last install on two fixed lines ("Last install", then when and how it ended, never wrapped), Check now level with
-     the first */
-  .upd-pair.upd-last-pair { align-items: baseline; flex-wrap: wrap; row-gap: 10px; }
-  /* Check now whole; with large text and no room left, it goes under the two lines, still at the right */
-  .upd-last-pair > .upd-check { white-space: nowrap; margin-left: auto; }
-  .upd-peek-row:has(> .upd-last-pair, > .upd-last) { padding: 12px 0 16px; }   /* clear of the line above, more room before Install updates */
-  .upd-last { margin: 0; font-size: .84rem; line-height: 1.5; color: var(--dim); }
-  .upd-last > span { display: block; white-space: nowrap; }
 }
 .upd-tog:disabled { opacity: .6; cursor: default; text-decoration: none; }
 /* Round icons read larger than square ones, so drawn smaller than the list icon beside it (16px); 14px rather than

@@ -87,8 +87,8 @@ function updates(m) {
   if (!u.available) return card(["System updates", u.os], [stat("Waiting", "Can't tell", "This server doesn't use apt")], "", null);
   const pk = u.packages || [];
   const j = m.last && m.last.what === "Install updates" ? m.last : null;   // another job's output keeps its card at the page's foot
-  // With nothing waiting and something installed, the line saying when and how the last install ended heads the preview, with
-  // "Show last" under it on a phone, and on a computer beside Show output and List updates in the card's foot
+  // With nothing waiting and something installed, the line saying when and how the last install ended heads the preview;
+  // a computer's Show last is beside Show output and List updates in the card's foot (a phone's is under the line)
   const hasLast = !pk.some((p) => !p.phased) && u.installed && u.installed.packages.length;
   const lastDone = !PHONE_Q.matches && hasLast ? u.installed : null;
   // The lines under Waiting ("2 for security, 3 phasing in") and Checked ("The package lists") are hidden by CSS:
@@ -121,7 +121,7 @@ function updates(m) {
     desk ? checkBtn(m) : null,
   ];
   // A computer: the plain buttons from the card's left edge, Reboot server (when needed) then Install updates at the right.
-  // The last install's line sits in the preview: beside its first row on a computer, beside Check now on a phone
+  // The last install's line sits in the preview: beside its first row on a computer, above Show last and Check now on a phone
   const c = card(["System updates", u.os], [
     waiting,
     stat("Restart", u.reboot ? "Needed" : "Not needed", "", u.reboot ? "warn" : ""),
@@ -135,7 +135,7 @@ function updates(m) {
   c.insertBefore(updPeek(u, pk, j, desk ? null : checkBtn(m, true)), c.querySelector(".card-foot"));
   // a failed install is seen without opening anything
   const failLine = j && !j.running && j.code !== 0
-    ? c.querySelector(".upd-last") || c.querySelector(".upd-peek-last") || c.querySelector(".upd-peek-head") : null;
+    ? c.querySelector(".upd-peek-last") || c.querySelector(".upd-peek-head") : null;
   if (failLine) failLine.classList.add("warn");
   return c;
 }
@@ -214,19 +214,23 @@ function updPeek(u, pk, j, chk) {
   const now = pk.filter((p) => !p.phased);
   // A phone's Check now at the right of the line that opens the drawer
   const pair = (open) => (chk ? h("div", { class: "upd-pair" }, open, chk) : open);
-  // A phone with updates waiting (or nothing to show): the last install on two lines, Check now at their right.
-  // The full list is List updates in the card's foot.
-  const lastRow = () => {
-    const [a, b] = lastLines(j);
-    if (!a && !chk) return h("div", { class: "upd-peek empty" });   // nothing for the row (hidden on a phone)
-    const last = a ? h("p", { class: "upd-last" }, h("span", { text: a }), h("span", { text: b })) : h("span", {});
-    return h("div", { class: "upd-peek upd-peek-row" }, chk ? h("div", { class: "upd-pair upd-last-pair" }, last, chk) : last);
+  const done = u.installed;
+  const hasDone = !!(done && done.packages.length);
+  const when = `${done && done.at ? ` ${agoHrs(done.at)}` : ""}${done && done.auto ? ", by Ubuntu's automatic updates" : ""}`;
+  // The heading says how the last install ended (one line); on a phone, Show last under it at the left and Check now
+  // at the right, the same whether updates are waiting or not. The full list of what's waiting is List updates.
+  const head = j ? lastLine(j) : hasDone ? `Last update${when}` : "";
+  const phoneRow = () => {
+    if (!head && !hasDone && !chk) return h("div", { class: "upd-peek empty" });   // nothing for the row (hidden on a phone)
+    const show = hasDone ? peekOpen("Show last", () => openUpdates(u, true)) : h("span", {});
+    return h("div", { class: "upd-peek upd-peek-row" }, head ? h("p", { class: "upd-peek-head" }, head) : null,
+      hasDone || chk ? pair(show) : null);
   };
   if (now.length) {
     const hidden = Math.max(0, now.length - PEEK);
     const bits = [hidden ? `${hidden} more waiting` : "", u.phased ? `${u.phased} phasing in` : ""].filter(Boolean).join(", ");
     const open = () => openUpdates(u);
-    if (PHONE_Q.matches) return lastRow();
+    if (PHONE_Q.matches) return phoneRow();
     // The full list is List updates in the card's foot; the last install's line sits at the right of the first row
     const grid = peekRows(now);
     if (j) {
@@ -238,18 +242,15 @@ function updPeek(u, pk, j, chk) {
     return h("div", { class: "upd-peek" }, grid,
       bits ? h("button", { class: "linkish upd-more", type: "button", text: bits, onclick: open }) : null);
   }
-  const done = u.installed;
   const phasing = u.phased ? ` ${u.phased} more ${u.phased === 1 ? "is" : "are"} phasing in.` : "";
   if (!done || !done.packages.length) {
-    if (PHONE_Q.matches && (chk || j)) return lastRow();
+    if (PHONE_Q.matches) return phoneRow();
     return h("div", { class: "upd-peek empty" }, h("p", { class: "dim", text: `Nothing waiting.${phasing}` }));
   }
   const more = done.count - PEEK;
-  const when = `${done.at ? ` ${ago(done.at)}` : ""}${done.auto ? ", by Ubuntu's automatic updates" : ""}`;
   const open = () => openUpdates(u, true);
-  // The heading says how the last install ended; the button that opens it is under it on a phone, in the card's foot on a computer
-  const head = j ? lastLine(j) : `Last update${when}`;
-  if (PHONE_Q.matches) return h("div", { class: "upd-peek upd-peek-row" }, h("p", { class: "upd-peek-head" }, head), pair(peekOpen("Show last", open)));
+  if (PHONE_Q.matches) return phoneRow();
+  // A computer: the heading, then what the last install brought (its Show last is in the card's foot)
   return h("div", { class: "upd-peek" },
     h("p", { class: "upd-peek-head" }, head, phasing ? h("span", { class: "dim", text: phasing }) : null),
     peekRows(done.packages),
@@ -567,15 +568,13 @@ async function releaseNotes(i) {
 // The updates card's quiet line: what the last install did, amber when it failed
 function lastLine(j) {
   if (!j) return "";
-  const when = `${j.running ? "started " : ""}${ago(j.at)}`;
+  const when = `${j.running ? "started " : ""}${agoHrs(j.at)}`;
   return j.running ? `Installing, ${when}` : j.code === 0 ? `Last install ${when}, finished` : `Last install ${when}, failed`;
 }
 
-// The same, as a phone's two lines: what happened, then when (the second line never wraps)
-function lastLines(j) {
-  if (!j) return ["", ""];
-  if (j.running) return ["Installing", `started ${ago(j.at)}`];
-  return ["Last install", `${ago(j.at)}, ${j.code === 0 ? "finished" : "failed"}`];
+// ago() with hours short ("10 hrs ago"), like its minutes ("36 min ago"), so the last install's line stays on one line
+function agoHrs(t) {
+  return ago(t).replace(/^(\d+)\u00a0hours?/, (_, n) => `${n}\u00a0${n === "1" ? "hr" : "hrs"}`);
 }
 
 function lastRun(m) {
