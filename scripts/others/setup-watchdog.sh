@@ -1782,8 +1782,8 @@ while true; do
     echo "7) Recent events and stats"
     echo "8) Check now"
     echo "9) Uninstall"
-    echo "0) Exit"
-    read -rp "Choose an option [0-9]: " CHOICE || exit 0
+    echo "10) Exit"
+    read -rp "Choose an option [1-10]: " CHOICE || exit 0
 
     case "$CHOICE" in
         1) do_status ;;
@@ -1795,7 +1795,8 @@ while true; do
         7) do_events ;;
         8) do_check_now ;;
         9) do_uninstall ;;
-        0) exit 0 ;;
+        # Exit was 0 until December 2026: still works, for habit and older panels
+        10|0) exit 0 ;;
         *) warn "Not a valid option." ;;
     esac
 done

@@ -73,9 +73,13 @@ def test_addon_menu_numbers_the_panel_types():
 
 
 def test_exit_is_last_in_every_menu():
-    for script in ("setup-aiometadata.sh", "setup-aiomanager.sh", "setup-mediaflow.sh", "control-panel/setup-ui.sh"):
+    for script in ("setup-aiometadata.sh", "setup-aiomanager.sh", "setup-mediaflow.sh", "control-panel/setup-ui.sh",
+                   "setup-watchdog.sh"):
         m = menu(script)
         assert m[max(m, key=int)] == "Exit", script
+    # The watchdog's Exit was 0 until December 2026 (now 10): 0 still leaves
+    wd = script_path("setup-watchdog.sh").read_text(encoding="utf-8")
+    assert "        10|0) exit 0 ;;" in wd and '"0) Exit"' not in wd
     # The VPN's Exit is numbered in the script: after MediaFlow's option, with MediaFlow set up
     vpn = script_path("setup-vpn-gluetun.sh").read_text(encoding="utf-8")
     vpn = vpn[vpn.rindex("while true; do"):]

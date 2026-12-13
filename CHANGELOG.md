@@ -5,6 +5,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 ## 13 December 2026
 
 - AIOMetadata's menu has a Cache memory limit option, and `set-redis-limit` sets it without questions. ([#268](https://github.com/alpinezx/easy-aiostreams/pull/268))
+- The watchdog's menu has Exit as 10, last like every other menu; 0 still works. ([#268](https://github.com/alpinezx/easy-aiostreams/pull/268))
 - **Fixed:** AIOMetadata's TMDB "Resource not found" lines and the cancelled request beside them no longer show as red log alerts. (Panel 1.76.8, [#268](https://github.com/alpinezx/easy-aiostreams/pull/268))
 - **Fixed:** Caddy's refused connections to AIOMetadata in the minute after it starts no longer show on Recent log alerts. (Panel 1.76.8, [#268](https://github.com/alpinezx/easy-aiostreams/pull/268))
 - **Fixed:** AIOMetadata's everyday warnings and image-warming summaries no longer show as red log alerts; failures and errors still do. (Panel 1.76.7, [#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
