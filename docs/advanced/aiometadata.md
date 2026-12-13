@@ -22,21 +22,24 @@ Everything it keeps is in `/opt/aiostreams/aiometadata-state/`:
 
 On a first run it used about 440 MB of memory, and Redis about 20 MB.
 
-Redis is capped at 512 MB. When it's full it drops the least-used cache entries, which AIOMetadata then looks up again, so nothing breaks. On a small server you may want less, and a very large setup may want more. To change it, write a size on one line in `aiometadata-state/redis-maxmemory` (a whole number and `mb` or `gb`, at least `64mb`), then run Start so it takes effect. For 1 GB:
+### Cache memory limit
+
+AIOMetadata keeps what it has looked up recently (titles, posters, ratings) in a cache called Redis, so pages load faster. The cache may use up to 512 MB. When it's full it drops the entries used least, and AIOMetadata looks them up again when they're needed, so a lower limit never breaks anything: it only makes some lookups a bit slower.
+
+On a small server you may want less (say 256mb); with many catalogs on a big server, more (say 1gb). To change it, choose **10) Cache memory limit** in the menu. It shows the limit now, takes a whole number and `mb` or `gb` (at least `64mb`), or `d` for the default, and offers to restart AIOMetadata so it takes effect. Or, without questions:
 
 ```bash
-echo 1gb | sudo tee /opt/aiostreams/aiometadata-state/redis-maxmemory
-sudo bash /opt/aiostreams/setup-aiometadata.sh start-aiometadata
+sudo bash /opt/aiostreams/setup-aiometadata.sh set-redis-limit 1gb
 ```
 
-Start recreates Redis for a few seconds and keeps its data. To check the limit, which is shown in bytes (`1073741824` for 1 GB), and how many entries Redis has dropped to stay under it (`0` means it never filled):
+The restart recreates Redis for a few seconds and keeps its data; a stopped AIOMetadata stays stopped and uses the new limit at its next Start. The limit is kept in `aiometadata-state/redis-maxmemory`. To check it, which is shown in bytes (`1073741824` for 1 GB), and how many entries Redis has dropped to stay under it (`0` means it never filled):
 
 ```bash
 sudo docker exec aiometadata_redis redis-cli config get maxmemory
 sudo docker exec aiometadata_redis redis-cli info stats | grep evicted_keys
 ```
 
-To go back to 512 MB, delete the file and run Start again. A value the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
+To go back to 512 MB, use `set-redis-limit default` (or `d` in the menu). A value in the file the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
 
 ## How it's kept private
 
@@ -122,9 +125,10 @@ sudo bash /opt/aiostreams/setup-aiometadata.sh
 7. **Update**: the newest release, or an older one, with a backup first if you like
 8. **Uninstall**: type `uninstall` to confirm. Removes both containers, the Redis cache, the Caddy site and `aiometadata-state/`, and optionally the downloaded images. Only the script itself stays.
 9. **Show recent logs**
-10. **Exit**
+10. **Cache memory limit (Redis)**: how much memory its cache may use, see [Cache memory limit](#cache-memory-limit)
+11. **Exit**
 
-The commands the control panel uses ask nothing: `start-aiometadata`, `stop-aiometadata` and `update-aiometadata`.
+The commands the control panel uses ask nothing: `start-aiometadata`, `stop-aiometadata` and `update-aiometadata`. So does `set-redis-limit <size|default>`.
 
 ---
 
