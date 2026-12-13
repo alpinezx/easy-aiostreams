@@ -11,8 +11,8 @@ Two kinds of row:
 
 `when` says when a row applies: always, only within 10 s before a Caddy stop line, during or a
 minute after a panel action, the minutes around a reboot, a minute after a backup resumed the
-containers, a minute after that container's own start or AIOStreams' or gluetun's, or when the VPN
-came back by itself.
+containers, a minute after that container's own start or AIOStreams', gluetun's or AIOMetadata's,
+or when the VPN came back by itself.
 
 Adding a rule: add a row. A browser row also needs its pattern added to that list in logs.js.
 The user's own choices (the card's Clear, its cog's hidden services) live in main.py.
@@ -30,6 +30,7 @@ BOOT = "boot"
 BACKUP = "backup"
 OWN_START = "own start"
 AIOS_START = "AIOStreams or VPN start"
+AIOM_START = "AIOMetadata start"
 HEALED = "VPN back by itself"
 
 # How long each `when` lasts, in seconds
@@ -147,6 +148,15 @@ RULES: tuple[Rule, ...] = (
     Rule("aiometadata-dashboard-restart", AIOM, r'WARN\s+\[Dashboard\] Restart requested from UI', A, "QUIET",
          "Someone pressed Restart in AIOMetadata's own Dashboard. A restart nobody asked for shows up as the "
          "container stopping, not here."),
+    Rule("aiometadata-tmdb-missing", AIOM, r'\[TMDB\] Resource not found for \/', A, "QUIET",
+         "TMDB has no such title or ID (a 404); AIOMetadata carries on without it. Only this wording: a missing or "
+         "rejected API key says something else and stays."),
+    Rule("aiometadata-answer-dropped", AIOM,
+         r'\[HTTP-Timing\]\s+WARN\s.* failed after \d+ms \(20\): waiting for a connection \d+ms, server \d+ms, body \d{1,3}ms\b',
+         A, "QUIET",
+         "AIOMetadata dropped an answer it didn't need right after it came (a TMDB 404 or 429 is cancelled, code 20 "
+         "AbortError), so its request timing calls it failed. Only code 20 with the body under a second: its own "
+         "timeouts, refused connections and server errors stay."),
 
     # The card only
     Rule("vpn-drop-healed", VPN, r'restarting VPN because it failed to pass the healthcheck|getting public IP address information',
@@ -174,12 +184,15 @@ RULES: tuple[Rule, ...] = (
          "AIOStreams or gluetun restarting (by itself, a watcher, or by hand over SSH) drops every open connection "
          "to AIOStreams, and Caddy logs each a few seconds later. The restart shows on Services already; a cut at "
          "any other time is a viewer's stream breaking and stays."),
+    Rule("aiometadata-starting", CADDY, r'dial tcp [0-9.]+:3232: connect: connection refused', (AIOM_START,), "card",
+         "A request reaching AIOMetadata in the seconds after its container starts, before it listens. The start "
+         "shows on Services already; a refusal at any other time means AIOMetadata is down and stays."),
 )
 
 _CARD = [r for r in RULES if r.where == "card"]
 # Services whose every line is held back during actions and around a reboot (main._job_windows)
 QUIET_WINDOW_SERVICES = {s for r in _CARD if r.pattern is None for s in r.services}
-_AFTER_EVENT = [r for r in _CARD if r.regex and {BACKUP, OWN_START, AIOS_START} & set(r.when)]
+_AFTER_EVENT = [r for r in _CARD if r.regex and {BACKUP, OWN_START, AIOS_START, AIOM_START} & set(r.when)]
 _VPN_DROP = next(r.regex for r in _CARD if HEALED in r.when)
 _VPN_RESTART = re.compile(r"restarting VPN because it failed to pass the healthcheck")
 _VPN_STARTUP = re.compile(r"restarting VPN because it failed to pass the healthcheck: startup check: ")
@@ -230,7 +243,8 @@ def after_resumes(services: list[dict], resumes: dict[str, list[float]]) -> list
         for r in hits:
             times = [*(resumes.get("*", ()) if BACKUP in r.when else ()),
                      *(resumes.get(cname, ()) if OWN_START in r.when else ()),
-                     *(t for k in AIOS_STARTS for t in resumes.get(k, ()) if AIOS_START in r.when)]
+                     *(t for k in AIOS_STARTS for t in resumes.get(k, ()) if AIOS_START in r.when),
+                     *(resumes.get("aiometadata", ()) if AIOM_START in r.when else ())]
             if near(t, times):
                 return False
         return True

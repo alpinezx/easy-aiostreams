@@ -959,6 +959,28 @@ def test_log_warnings_skip_aiostreams_cuts_right_after_it_or_the_vpn_starts():
     assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["kept", "caddy", "later"]
 
 
+def test_caddy_refused_by_aiometadata_starting():
+    """Caddy's "dial tcp ...:3232: connection refused" (a real server's, 1.4 s after AIOMetadata's container
+    started): off the card for a minute after AIOMetadata's start. The same line at other times, after another
+    container's start, and other ports stay."""
+    from datetime import datetime, timezone
+    import app.main as m
+    t = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    refused = '{"level":"error","logger":"http.log.error","msg":"dial tcp 172.18.0.6:3232: connect: connection refused"}'
+    svc = [{"container": "caddy", "name": "Caddy", "lines": [
+        f"2026-12-13T22:18:23.725928730Z {refused} starting",
+        f"2026-12-13T22:19:20.1Z {refused} still-starting",
+        f"2026-12-13T22:20:30.1Z {refused} later",
+        f"2026-12-13T23:00:03.1Z {refused} after-aiostreams",
+        '2026-12-13T22:18:24.1Z {"level":"error","msg":"dial tcp 172.18.0.7:3000: connect: connection refused"} other-port']}]
+    resumes = {"aiometadata": [t("2026-12-13T22:18:22")], "aiostreams": [t("2026-12-13T23:00:00")]}
+    got = m.after_resumes(svc, resumes)
+    assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["later", "after-aiostreams", "other-port"]
+    # AIOMetadata's own log is not this rule's business
+    own = [{"container": "aiometadata", "name": "AIOMetadata", "lines": [f"2026-12-13T22:18:23.1Z {refused} own"]}]
+    assert m.after_resumes(own, resumes)[0]["lines"] == own[0]["lines"]
+
+
 def test_log_warnings_card_clear(client):
     """The card's bin: lines up to then leave the card for good, newer ones still show."""
     from datetime import datetime, timezone
@@ -1463,7 +1485,7 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
     js = (Path(__file__).resolve().parents[1] / "web" / "js" / "logs.js").read_text(encoding="utf-8")
     block = re.search(r"const QUIET = \[(.*?)\n\];", js, re.S).group(1)
     quiet = [re.compile(p) for p in re.findall(r"^\s*/(.+)/,", block, re.M)]
-    assert len(quiet) == 17
+    assert len(quiet) == 19
     grey = [
         # gluetun's first health check, before its DNS was up: it restarted the tunnel itself and was fine seconds later
         '2026-11-18T14:52:57Z WARN [vpn] restarting VPN because it failed to pass the healthcheck: startup check: all check tries failed: parallel attempt 1/2 failed: dialing: dial tcp4: lookup cloudflare.com: i/o timeout, parallel attempt 2/2 failed: dialing: dial tcp4: lookup github.com: i/o timeout',
@@ -1518,6 +1540,9 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         '[EventLoop]  WARN  Event loop stalled for 1266ms in the second before 2026-12-13T20:09:52.861Z',
         '[ParseProps]  WARN  Filtering removed all results. Falling back to top 20 most popular.',
         '[Meta]  WARN  [MovieMeta] TMDB returned null data for 603',
+        # TMDB has no such ID, and the 404's body AIOMetadata then cancels (code 20), as seen on a real server
+        '2026-12-13T22:20:05.279220474Z  WARN  [TMDB] Resource not found for /movie/450530',
+        '2026-12-13T22:20:05.278479780Z [HTTP-Timing]  WARN  GET api.themoviedb.org/3/movie/450530 failed after 120ms (20): waiting for a connection 0ms, server 119ms, body 1ms',
     ]
     red = [
         # the image warmer reporting a real problem stays
@@ -1564,6 +1589,13 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         'ERR Request failed error="unexpected EOF" connIndex=0 dest=https://cp.example.com/api/jobs/a3e924662a55 event=0 type=http',
         '2026-11-25T21:02:11Z ERROR Redis connection lost: connect ECONNREFUSED 172.18.0.5:6379',
         '2026-11-25T21:02:11Z WARN Failed to close cleanly: redis connection refused',
+        # TMDB key trouble stays; so do aborts that are timeouts (no answer yet, or a body cut after seconds) and other codes
+        '[TMDB]  ERROR  TMDB API key not found',
+        '[TMDB]  WARN  Resource not found: invalid API key',
+        '[HTTP-Timing]  WARN  GET api.themoviedb.org/3/movie/1 failed after 15000ms (20): waiting for a connection 0ms, server 15000ms',
+        '[HTTP-Timing]  WARN  GET image.tmdb.org/t/p/w500/x.jpg failed after 30000ms (20): waiting for a connection 0ms, server 90ms, body 29910ms',
+        '[HTTP-Timing]  WARN  GET api.themoviedb.org/3/movie/1 failed after 15000ms (23): waiting for a connection 0ms, server 15000ms',
+        '[HTTP-Timing]  WARN  GET api.themoviedb.org/3/movie/1 failed after 3ms (ECONNREFUSED): waiting for a connection 3ms',
     ]
     for line in grey:
         assert any(r.search(line) for r in quiet), line
@@ -1587,7 +1619,8 @@ def test_noise_rules_table():
              ("tunnel-cut-first-half", "cloudflared"), ("tunnel-live-page-cut", "cloudflared"),
              ("aiometadata-cache-stats", "aiometadata"), ("aiometadata-slow-answer", "aiometadata"),
              ("aiometadata-unclean-close", "aiometadata"), ("aiometadata-image-warm", "aiometadata"),
-             ("aiometadata-plain-warning", "aiometadata"), ("aiometadata-dashboard-restart", "aiometadata")]
+             ("aiometadata-plain-warning", "aiometadata"), ("aiometadata-dashboard-restart", "aiometadata"),
+             ("aiometadata-tmdb-missing", "aiometadata"), ("aiometadata-answer-dropped", "aiometadata")]
     assert got == [
         *[(name, C, True, A, "NOISE") for name in noise],
         ("aiostreams-cut-by-restart", C, True, (n.BEFORE_CADDY_STOP,), "CUT_BY_AIOS"),
@@ -1598,6 +1631,7 @@ def test_noise_rules_table():
         ("event-loop-stall", ("*",), True, (n.BACKUP, n.OWN_START), "card"),
         ("caddy-missing-panel", C, True, (n.OWN_START,), "card"),
         ("aiostreams-restarted", C, True, (n.AIOS_START,), "card"),
+        ("aiometadata-starting", C, True, (n.AIOM_START,), "card"),
     ]
     by = {r.name: r.pattern for r in n.RULES}
     assert by["aiostreams-restarted"] == by["aiostreams-cut-by-restart"]
