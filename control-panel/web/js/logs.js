@@ -144,8 +144,8 @@ export function scan(raws) {
 }
 
 const isCaddy = () => current === "caddy";
-// Logs with a Hide noise switch: Caddy's, and the Cloudflare Tunnel's and VPN tunnel's grey lines.
-const hasNoise = () => isCaddy() || current === "cloudflared" || current === "gluetun";
+// Logs with a Hide noise switch: Caddy's, and the grey lines of the Cloudflare Tunnel, VPN tunnel and AIOMetadata.
+const hasNoise = () => isCaddy() || current === "cloudflared" || current === "gluetun" || current === "aiometadata";
 // The level chips: each line counts as one of INFO, WARN, ERROR or, on those logs, NOISE. With
 // none picked every line shows (less the noise, with Hide noise on); NOISE overrides Hide noise.
 const noiseChip = () => hasNoise() && levels.has("noise");
