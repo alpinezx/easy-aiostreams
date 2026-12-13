@@ -269,14 +269,16 @@ do_backup() {
     started=$SECONDS
     # Sorted, so backup-info sits near the start and the panel can read it
     # without unpacking the whole archive. AIOMetadata's lookup files (about
-    # 50 MB) are left out: it downloads them again when it starts. So is its
+    # 50 MB) are left out: it downloads them again when it starts. So are its
     # poster cache (poster-cache/, filled only if the built-in image cache is
-    # switched on, and able to grow to gigabytes). So are AIOManager's debug
-    # traces, written only when tracing is switched on.
+    # switched on) and its metadata cold store (metacache.sqlite and its
+    # journal files, only if that is switched on): both rebuild themselves and
+    # can grow to gigabytes. So are AIOManager's debug traces, written only
+    # when tracing is switched on.
     if ( umask 077; tar --warning=no-file-changed --sort=name --exclude="$base/caddy-logs" \
             --exclude="$base/public-ip" --exclude="$base/backup-last-run" --exclude="$base/backup-resumes" \
             --exclude="$base/aiometadata-state/data/*.cache" --exclude="$base/aiometadata-state/data/imdb-ratings.bin" \
-            --exclude="$base/aiometadata-state/data/poster-cache" \
+            --exclude="$base/aiometadata-state/data/poster-cache" --exclude="$base/aiometadata-state/data/metacache.sqlite*" \
             --exclude="$base/aiomanager-state/data/trace.log*" \
             -czf "$out" -C "$(dirname "$INSTALL_DIR")" "$base" ); then
         tar_status=0

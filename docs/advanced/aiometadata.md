@@ -64,9 +64,9 @@ The control panel checks GitHub for new releases at most every 3 hours, only whi
 
 A backup holds `aiometadata-state/`: its settings, database (configurations, your Built-in keys, Dashboard settings) and a note of whether it was running. To get a consistent copy of the database, AIOStreams and AIOMetadata are paused together for a few seconds while it's copied.
 
-Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, its poster cache (`data/poster-cache/`, used only if you switch on its built-in image cache), and Redis, which is only a cache.
+Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, its poster cache (`data/poster-cache/`) and metadata cold store (`data/metacache.sqlite`), which exist only if you switch those on, and Redis, which is only a cache.
 
-AIOMetadata's built-in image cache is off by default, and the script never switches it on. If you do, posters are stored in `data/poster-cache/` and can grow up to the size limit in its Dashboard settings (10 GB by default), so set a limit that suits your disk. Leave the cache folder at its default so backups keep skipping it.
+AIOMetadata's built-in image cache and meta cold store are off by default, and the script never switches them on. If you do, posters are stored in `data/poster-cache/` (up to 10 GB by default) and the cold store in `data/metacache.sqlite` (up to 2 GB by default), so set limits that suit your disk. Leave both at their default places so backups keep skipping them.
 
 A restore checks AIOMetadata's subdomain points at the server, then starts it again if it was running. Restoring over SSH on a new server or domain offers to move it to a new subdomain: its address, its Caddy site and its certificate all follow. Its configurations then live at a new address, so install them in your apps again. The control panel's **Restore** is for rolling the same server back only, and refuses a backup whose AIOMetadata subdomain differs from this server's.
 

@@ -5,7 +5,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 ## 13 December 2026
 
 - **Fixed:** A clean image-warming summary from AIOMetadata no longer shows as a red log alert. (Panel 1.76.7)
-- **Fixed:** Backups leave out AIOMetadata's poster cache.
+- **Fixed:** Backups leave out AIOMetadata's poster cache and cold store.
 - AIOMetadata's Redis cache limit is now 512 MB, up from 256 MB.
 - **Docs:** The AIOMetadata page explains its optional image cache and what a backup leaves out.
 

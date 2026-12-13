@@ -174,5 +174,6 @@ def test_backup_leaves_out_what_the_add_ons_can_rebuild():
     start = text.index("tar --warning=no-file-changed")
     tar_line = text[start:text.index('-czf "$out"', start)]
     for path in ("aiometadata-state/data/*.cache", "aiometadata-state/data/imdb-ratings.bin",
-                 "aiometadata-state/data/poster-cache", "aiomanager-state/data/trace.log*"):
+                 "aiometadata-state/data/poster-cache", "aiometadata-state/data/metacache.sqlite*",
+                 "aiomanager-state/data/trace.log*"):
         assert f'--exclude="$base/{path}"' in tar_line, path
