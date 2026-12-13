@@ -62,20 +62,105 @@ RELEASES_API="https://api.github.com/repos/cedya77/aiometadata/releases/latest"
 # the default. A value that isn't usable is reported (on stderr, since callers
 # capture the answer) and ignored, so a typo never leaves Redis unlimited.
 redis_maxmemory() {
-    local wanted=""
+    local wanted
     if [[ -f "$REDIS_LIMIT_FILE" ]]; then
-        wanted=$(tr -d '[:space:]' < "$REDIS_LIMIT_FILE" | tr '[:upper:]' '[:lower:]')
-        if [[ "$wanted" =~ ^[1-9][0-9]{0,5}(mb|gb)$ ]]; then
-            local megabytes=${wanted%[mg]b}
-            [[ "$wanted" == *gb ]] && megabytes=$((megabytes * 1024))
-            if (( megabytes >= 64 )); then
-                echo "$wanted"
-                return 0
-            fi
+        if wanted=$(redis_limit_ok "$(cat "$REDIS_LIMIT_FILE")"); then
+            echo "$wanted"
+            return 0
         fi
         echo "Ignoring $REDIS_LIMIT_FILE: use a whole number and mb or gb, at least 64mb, such as 256mb or 1gb. Using $REDIS_MAXMEMORY." >&2
     fi
     echo "$REDIS_MAXMEMORY"
+}
+
+# redis_limit_ok <size>: prints the size the way Redis takes it (spaces gone,
+# lower case, such as 1gb) when it's a whole number and mb or gb, at least
+# 64mb; fails otherwise.
+redis_limit_ok() {
+    local wanted megabytes
+    wanted=$(printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+    [[ "$wanted" =~ ^[1-9][0-9]{0,5}(mb|gb)$ ]] || return 1
+    megabytes=${wanted%[mg]b}
+    [[ "$wanted" == *gb ]] && megabytes=$((megabytes * 1024))
+    (( megabytes >= 64 )) || return 1
+    echo "$wanted"
+}
+
+# The limit the running Redis was given: the one in the compose file, which
+# only changes at a Start.
+running_redis_limit() {
+    sed -n 's/.*--maxmemory \([^ ]*\) .*/\1/p' "$AIOM_COMPOSE" 2>/dev/null | head -n 1 || true
+}
+
+# save_redis_limit <size|default>: writes the limit file, or removes it to go
+# back to the default. The size must already have passed redis_limit_ok.
+save_redis_limit() {
+    if [[ "$1" == default ]]; then
+        rm -f "$REDIS_LIMIT_FILE"
+        echo "Back to the default: the cache may use up to ${REDIS_MAXMEMORY}."
+    else
+        printf '%s\n' "$1" > "$REDIS_LIMIT_FILE"
+        echo "Saved: the cache may use up to $1."
+    fi
+}
+
+# apply_redis_limit <ask|now>: when Redis runs with another limit than the one
+# saved, starts AIOMetadata again (after asking, with ask) so it takes effect.
+# Start recreates Redis for a few seconds and keeps its data. A stopped
+# AIOMetadata stays stopped.
+apply_redis_limit() {
+    local wanted answer
+    wanted=$(redis_maxmemory)
+    if ! container_running "$REDIS_CONTAINER"; then
+        echo "AIOMetadata isn't running. Start (option 2) uses the new limit."
+        return 0
+    fi
+    if [[ "$(running_redis_limit)" == "$wanted" ]]; then
+        echo "The cache already runs with ${wanted}. Nothing to restart."
+        return 0
+    fi
+    if [[ "$1" == ask ]]; then
+        read -rp "Restart AIOMetadata now so it takes effect? Its catalogs pause for a few seconds. [Y/n]: " answer || answer=n
+        if [[ "$answer" =~ ^[Nn] ]]; then
+            echo "It takes effect at the next Start (option 2)."
+            return 0
+        fi
+    fi
+    do_start silent
+}
+
+# Menu option 10, worded for someone who has never heard of Redis. The
+# set-redis-limit command does the same without questions.
+do_redis_limit() {
+    load_config || error "Not set up yet. Run option 2 (Start) first."
+    local current answer
+    current=$(redis_maxmemory)
+    echo ""
+    echo "AIOMetadata keeps what it has looked up recently (titles, posters, ratings) in a"
+    echo "cache called Redis, so pages load faster. This is the most memory that cache may use;"
+    echo "when it's full, it drops the entries used least."
+    echo ""
+    if [[ -f "$REDIS_LIMIT_FILE" && "$current" != "$REDIS_MAXMEMORY" ]]; then
+        echo "Limit now: ${current} (the default is ${REDIS_MAXMEMORY})"
+    else
+        echo "Limit now: ${current} (the default)"
+    fi
+    echo ""
+    echo "On a small server, lower it (say 256mb). With many catalogs on a big server, raise it"
+    echo "(say 1gb). Too low does no harm: AIOMetadata just looks things up again, a bit slower."
+    while true; do
+        read -rp "New limit, such as 256mb or 1gb [Enter keeps ${current}, d for the default, q to cancel]: " answer || return 0
+        answer=$(printf '%s' "$answer" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+        case "$answer" in
+            "") echo "Kept ${current}."; return 0 ;;
+            q) echo "Cancelled."; return 0 ;;
+            d|default) answer=default; break ;;
+        esac
+        answer=$(redis_limit_ok "$answer") && break
+        warn "Type a whole number and mb or gb, at least 64mb, such as 256mb or 1gb."
+    done
+    save_redis_limit "$answer"
+    apply_redis_limit ask
 }
 
 ensure_shared_network() {
@@ -464,11 +549,12 @@ do_start() {
     else
         warn "AIOMetadata didn't report healthy in time. Check its logs (option 9)."
     fi
-    if [[ "$quiet" == "true" ]]; then
-        echo "Run 'sudo bash setup-aiometadata.sh' and choose option 6 for its address, password and admin key."
-    else
-        print_details
-    fi
+    # true: restores and the panel; silent: a restart for a new cache limit
+    case "$quiet" in
+        true) echo "Run 'sudo bash setup-aiometadata.sh' and choose option 6 for its address, password and admin key." ;;
+        silent) ;;
+        *) print_details ;;
+    esac
 }
 
 do_stop() {
@@ -502,13 +588,13 @@ do_status() {
         # What the compose file gave it, which is what runs; a different one in
         # the limit file only takes effect at the next Start.
         local running_limit wanted_limit
-        running_limit=$(sed -n 's/.*--maxmemory \([^ ]*\) .*/\1/p' "$AIOM_COMPOSE" 2>/dev/null | head -n 1)
+        running_limit=$(running_redis_limit)
         wanted_limit=$(redis_maxmemory)
         echo "Cache:       RUNNING (Redis, limited to ${running_limit:-$wanted_limit})"
         [[ -z "$running_limit" || "$running_limit" == "$wanted_limit" ]] || \
             echo "             (the next Start will use ${wanted_limit})"
         [[ -f "$REDIS_LIMIT_FILE" ]] || \
-            echo "             (to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory, then Start)"
+            echo "             (to change it: option 10, Cache memory limit)"
     else
         echo "Cache:       STOPPED"
     fi
@@ -720,7 +806,8 @@ command -v docker >/dev/null || error "Docker not found. Run this on the same se
 
 # Question-free commands, for restores and the control panel. The menu's
 # numbers below must never change once released, since older panels may
-# type them.
+# type them (only Exit moves, to stay last: a panel types it only into an old
+# script without these commands, whose menu still has it at 10).
 case "${1:-}" in
     start-aiometadata)
         [[ -f "$CONFIG_FILE" ]] || error "AIOMetadata isn't set up, nothing to start."
@@ -759,6 +846,18 @@ case "${1:-}" in
             valid_version "$u_version" || error "Couldn't look up the newest release on GitHub. Nothing was changed."
         fi
         if apply_update "$u_version" "$u_backup" < /dev/null; then exit 0; else exit 1; fi ;;
+    # set-redis-limit <size|default>: the cache limit (such as 256mb or 1gb),
+    # or back to the default; a running AIOMetadata restarts to use it.
+    set-redis-limit)
+        load_config || error "AIOMetadata isn't set up yet."
+        if [[ "$(printf '%s' "${2:-}" | tr '[:upper:]' '[:lower:]')" == default ]]; then
+            r_limit=default
+        else
+            r_limit=$(redis_limit_ok "${2:-}") || error "Use: set-redis-limit <size|default>, a whole number and mb or gb, at least 64mb, such as 256mb or 1gb."
+        fi
+        save_redis_limit "$r_limit"
+        apply_redis_limit now < /dev/null
+        exit 0 ;;
     "") ;;
     *) error "Unknown command: $1" ;;
 esac
@@ -775,8 +874,9 @@ while true; do
     echo "7) Update (or go back to an older version)"
     echo "8) Uninstall"
     echo "9) Show recent logs"
-    echo "10) Exit"
-    read -rp "Choose an option [1-10]: " CHOICE
+    echo "10) Cache memory limit (Redis)"
+    echo "11) Exit"
+    read -rp "Choose an option [1-11]: " CHOICE
     case "$CHOICE" in
         1) do_status ;;
         2) do_start ;;
@@ -787,7 +887,8 @@ while true; do
         7) do_update ;;
         8) do_uninstall ;;
         9) do_logs ;;
-        10) exit 0 ;;
+        10) do_redis_limit ;;
+        11) exit 0 ;;
         *) warn "Not a valid option." ;;
     esac
 done

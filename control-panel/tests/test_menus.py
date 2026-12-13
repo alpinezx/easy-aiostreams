@@ -65,15 +65,21 @@ def test_addon_menu_numbers_the_panel_types():
         m = menu(script)
         assert m["3"] == "Stop", script
         assert typed(action_id)[:2] == ["3", "10"], action_id
-    assert menu("setup-aiometadata.sh")["10"] == "Exit"
+    # December 2026: AIOMetadata's Exit moved from 10 to 11 like MediaFlow's; the typed 10 is for older scripts only
+    am = menu("setup-aiometadata.sh")
+    assert am["10"].startswith("Cache memory limit") and am["11"] == "Exit"
     mf = menu("setup-mediaflow.sh")
     assert mf["10"].startswith("Update") and mf["11"] == "Exit"
 
 
 def test_exit_is_last_in_every_menu():
-    for script in ("setup-aiometadata.sh", "setup-aiomanager.sh", "setup-mediaflow.sh", "control-panel/setup-ui.sh"):
+    for script in ("setup-aiometadata.sh", "setup-aiomanager.sh", "setup-mediaflow.sh", "control-panel/setup-ui.sh",
+                   "setup-watchdog.sh"):
         m = menu(script)
         assert m[max(m, key=int)] == "Exit", script
+    # The watchdog's Exit was 0 until December 2026 (now 10): 0 still leaves
+    wd = script_path("setup-watchdog.sh").read_text(encoding="utf-8")
+    assert "        10|0) exit 0 ;;" in wd and '"0) Exit"' not in wd
     # The VPN's Exit is numbered in the script: after MediaFlow's option, with MediaFlow set up
     vpn = script_path("setup-vpn-gluetun.sh").read_text(encoding="utf-8")
     vpn = vpn[vpn.rindex("while true; do"):]
@@ -203,4 +209,8 @@ def test_aiometadatas_redis_has_a_limit_and_an_eviction_policy():
     # which write_config rewrites on every update), and only a whole number with mb or gb
     assert 'redis_limit=$(redis_maxmemory)' in text and 'REDIS_LIMIT_FILE="$STATE_DIR/redis-maxmemory"' in text
     assert "[1-9][0-9]{0,5}(mb|gb)" in text and "megabytes >= 64" in text   # whole numbers, never under 64mb
-    assert "to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory" in text   # Status says how
+    assert "to change it: option 10, Cache memory limit" in text   # Status says how
+    # the menu option and set-redis-limit check sizes the same way the file is read, and share saving and applying
+    assert text.count("redis_limit_ok ") >= 3 and "    set-redis-limit)" in text
+    assert "save_redis_limit \"$answer\"" in text and "save_redis_limit \"$r_limit\"" in text
+    assert "apply_redis_limit ask" in text and "apply_redis_limit now < /dev/null" in text
