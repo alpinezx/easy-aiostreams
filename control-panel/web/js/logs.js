@@ -46,6 +46,9 @@ const QUIET = [
   /\[HTTP-Timing\]\s+WARN\s.* took \d+ms/,   // aiometadata-slow-answer
   /WARN\s+Did not close cleanly: /,   // aiometadata-unclean-close
   /\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$/,   // aiometadata-image-warm
+  /\[MDBList\]\s+WARN\s+Requested offset \d+ exceeds total items \d+ for list \d+/,   // aiometadata-list-page-past-end
+  /\[ID-Mapper\]\s+WARN\s+\[ID Mapper\] No IMDB ID provided/,   // aiometadata-no-imdb-id
+  /WARN\s+\[Dashboard\] Restart requested from UI/,   // aiometadata-dashboard-restart
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;
 const RESTART_WINDOW = 10;

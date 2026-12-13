@@ -1463,7 +1463,7 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
     js = (Path(__file__).resolve().parents[1] / "web" / "js" / "logs.js").read_text(encoding="utf-8")
     block = re.search(r"const QUIET = \[(.*?)\n\];", js, re.S).group(1)
     quiet = [re.compile(p) for p in re.findall(r"^\s*/(.+)/,", block, re.M)]
-    assert len(quiet) == 15
+    assert len(quiet) == 18
     grey = [
         # gluetun's first health check, before its DNS was up: it restarted the tunnel itself and was fine seconds later
         '2026-11-18T14:52:57Z WARN [vpn] restarting VPN because it failed to pass the healthcheck: startup check: all check tries failed: parallel attempt 1/2 failed: dialing: dial tcp4: lookup cloudflare.com: i/o timeout, parallel attempt 2/2 failed: dialing: dial tcp4: lookup github.com: i/o timeout',
@@ -1508,6 +1508,11 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         '  poster: 6872 fetched, 0 already fresh, 0 failed',
         '2026-12-13T20:13:40.1234Z   logo: 15 fetched, 2 already fresh, 0 failed',
         '  background: 40 fetched, 1 already fresh, 0 failed',
+        # a list shorter than the page asked for, a title with no IMDB ID, the Dashboard's own Restart button
+        '[MDBList] WARN Requested offset 280 exceeds total items 250 for list 220328',
+        '2026-12-13T20:50:01.1Z [MDBList]  WARN  Requested offset 1000 exceeds total items 1000 for list 220249',
+        '[ID-Mapper] WARN [ID Mapper] No IMDB ID provided',
+        'WARN [Dashboard] Restart requested from UI',
     ]
     red = [
         # the image warmer reporting a real problem stays
@@ -1518,6 +1523,9 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         '  poster: 6872 fetched, 0 already fresh, 10 failed',
         # a line of that shape from anything but the image warmer is not its business
         'sync: 40 fetched, 3 skipped, 0 failed',
+        '[MDBList] WARN Request to the MDBList API failed: 429',
+        '[ID-Mapper] WARN [ID Mapper] TMDB lookup failed for 603',
+        '[Dashboard] ERROR Restart failed',
         '[ImageWarm]  ERROR  Image fetch failed: ECONNRESET',
         '[ImageWarm]  WARN  Queue is full, dropping images',
         'ERR  error="Unable to reach the origin service. dial tcp: lookup caddy on 127.0.0.11:53: server misbehaving" connIndex=3 event=1 originService=http://caddy:80',
@@ -1568,7 +1576,9 @@ def test_noise_rules_table():
              ("tunnel-visitor-closed", "cloudflared"), ("tunnel-visitor-gave-up", "cloudflared"),
              ("tunnel-cut-first-half", "cloudflared"), ("tunnel-live-page-cut", "cloudflared"),
              ("aiometadata-cache-stats", "aiometadata"), ("aiometadata-slow-answer", "aiometadata"),
-             ("aiometadata-unclean-close", "aiometadata"), ("aiometadata-image-warm", "aiometadata")]
+             ("aiometadata-unclean-close", "aiometadata"), ("aiometadata-image-warm", "aiometadata"),
+             ("aiometadata-list-page-past-end", "aiometadata"), ("aiometadata-no-imdb-id", "aiometadata"),
+             ("aiometadata-dashboard-restart", "aiometadata")]
     assert got == [
         *[(name, C, True, A, "NOISE") for name in noise],
         ("aiostreams-cut-by-restart", C, True, (n.BEFORE_CADDY_STOP,), "CUT_BY_AIOS"),
