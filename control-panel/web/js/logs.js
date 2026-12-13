@@ -45,6 +45,7 @@ const QUIET = [
   /\[Cache-Health\] ℹ /,   // aiometadata-cache-stats
   /\[HTTP-Timing\]\s+WARN\s.* took \d+ms/,   // aiometadata-slow-answer
   /WARN\s+Did not close cleanly: /,   // aiometadata-unclean-close
+  /\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$/,   // aiometadata-image-warm
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;
 const RESTART_WINDOW = 10;

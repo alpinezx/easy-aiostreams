@@ -164,3 +164,15 @@ def test_only_the_redirect_is_left_in_the_root():
     text = (ROOT / "setup-aiostreams.sh").read_text(encoding="utf-8")
     assert "/scripts/core/setup-aiostreams.sh" in text
     assert "SELF_SCRIPT_PATH" in script_path("setup-aiostreams.sh").read_text(encoding="utf-8")
+
+
+def test_backup_leaves_out_what_the_add_ons_can_rebuild():
+    """A backup holds only what can't be fetched again. AIOMetadata's lookup files and its poster cache (gigabytes
+    once its image cache is on) rebuild themselves, and AIOManager's traces are debugging only: the tar line in
+    do_backup has to keep excluding them."""
+    text = script_path("setup-backup.sh").read_text(encoding="utf-8")
+    start = text.index("tar --warning=no-file-changed")
+    tar_line = text[start:text.index('-czf "$out"', start)]
+    for path in ("aiometadata-state/data/*.cache", "aiometadata-state/data/imdb-ratings.bin",
+                 "aiometadata-state/data/poster-cache", "aiomanager-state/data/trace.log*"):
+        assert f'--exclude="$base/{path}"' in tar_line, path

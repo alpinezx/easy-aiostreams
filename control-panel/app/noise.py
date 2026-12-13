@@ -133,6 +133,12 @@ RULES: tuple[Rule, ...] = (
     Rule("aiometadata-unclean-close", AIOM, r'WARN\s+Did not close cleanly: ', A, "QUIET",
          "A connection (Redis or another store) not closed neatly as it stopped (a restart, update or backup's "
          "pause). A lost or refused connection says something else and stays."),
+    Rule("aiometadata-image-warm", AIOM,
+         r'\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|'
+         r'\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$', A, "QUIET",
+         "The image warmer's summary at info level (\"Image warming idle: 6872 fetched, 0 failed, ...\") and its "
+         "per-kind lines under it: counts, not failures. A summary or line reporting any failed, dropped or "
+         "over-capacity image stays, and so do its WARN and ERROR lines."),
 
     # The card only
     Rule("vpn-drop-healed", VPN, r'restarting VPN because it failed to pass the healthcheck|getting public IP address information',

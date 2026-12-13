@@ -7,7 +7,7 @@
 `setup-aiometadata.sh` adds a small stack of its own next to AIOStreams, the same way MediaFlow Proxy does:
 
 - **`aiometadata`**: [AIOMetadata](https://github.com/cedya77/aiometadata)'s image (`ghcr.io/cedya77/aiometadata`), pinned to an exact release such as `3.6.1`, never `latest`. Updates change the pin (see [Updates](#updates-and-going-back)).
-- **`aiometadata_redis`**: Redis 8 (AIOMetadata needs 8 or newer), capped at 256 MB. A cache only: nothing in it needs keeping.
+- **`aiometadata_redis`**: Redis 8 (AIOMetadata needs 8 or newer), capped at 512 MB. A cache only: nothing in it needs keeping.
 
 Both sit on the shared `aios_shared` Docker network with no published ports. Caddy serves the subdomain (`caddy.d/55-aiometadata.caddy`) and reverse-proxies to `aiometadata:3232`, with the HTTPS certificate handled like your main site's.
 
@@ -64,7 +64,9 @@ The control panel checks GitHub for new releases at most every 3 hours, only whi
 
 A backup holds `aiometadata-state/`: its settings, database (configurations, your Built-in keys, Dashboard settings) and a note of whether it was running. To get a consistent copy of the database, AIOStreams and AIOMetadata are paused together for a few seconds while it's copied.
 
-Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, and Redis, which is only a cache.
+Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, its poster cache (`data/poster-cache/`, used only if you switch on its built-in image cache), and Redis, which is only a cache.
+
+AIOMetadata's built-in image cache is off by default, and the script never switches it on. If you do, posters are stored in `data/poster-cache/` and can grow up to the size limit in its Dashboard settings (10 GB by default), so set a limit that suits your disk. Leave the cache folder at its default so backups keep skipping it.
 
 A restore checks AIOMetadata's subdomain points at the server, then starts it again if it was running. Restoring over SSH on a new server or domain offers to move it to a new subdomain: its address, its Caddy site and its certificate all follow. Its configurations then live at a new address, so install them in your apps again. The control panel's **Restore** is for rolling the same server back only, and refuses a backup whose AIOMetadata subdomain differs from this server's.
 

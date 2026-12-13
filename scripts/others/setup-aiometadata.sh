@@ -46,7 +46,7 @@ IMAGE_REPO="ghcr.io/cedya77/aiometadata"
 REDIS_IMAGE="redis:8"
 # Redis is only a cache. Without a limit it never evicts anything and grows
 # for ever; with one, AIOMetadata's own eviction policy drops old entries.
-REDIS_MAXMEMORY="256mb"
+REDIS_MAXMEMORY="512mb"
 RELEASES_API="https://api.github.com/repos/cedya77/aiometadata/releases/latest"
 
 ensure_shared_network() {

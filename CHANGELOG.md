@@ -2,6 +2,13 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 13 December 2026
+
+- **Fixed:** A clean image-warming summary from AIOMetadata no longer shows as a red log alert. (Panel 1.76.7)
+- **Fixed:** Backups leave out AIOMetadata's poster cache.
+- AIOMetadata's Redis cache limit is now 512 MB, up from 256 MB.
+- **Docs:** The AIOMetadata page explains its optional image cache and what a backup leaves out.
+
 ## 10 December 2026
 
 - **Fixed:** On Debian, Check now updates System updates' Checked time. (Panel 1.76.6, [#266](https://github.com/alpinezx/easy-aiostreams/pull/266))
