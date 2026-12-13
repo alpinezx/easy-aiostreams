@@ -6,6 +6,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 - **Fixed:** AIOMetadata's everyday warnings and image-warming summaries no longer show as red log alerts; failures and errors still do. (Panel 1.76.7)
 - AIOMetadata's log page has Hide noise and a NOISE filter, like the other logs. (Panel 1.76.7)
+- **Fixed:** Logs no longer show colour codes as text in MediaFlow's, AIOMetadata's and AIOManager's lines.
 - **Fixed:** Backups leave out AIOMetadata's poster cache and cold store.
 - AIOMetadata's Redis cache limit is now 512 MB, up from 256 MB.
 - **Docs:** The AIOMetadata page explains its optional image cache and what a backup leaves out.

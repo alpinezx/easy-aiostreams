@@ -79,8 +79,12 @@ const SKIP = new Set(["level", "time", "ts", "module", "logger", "msg", "message
 
 const fmtVal = (v) => (typeof v === "string" ? v : JSON.stringify(v));
 
+// Colour codes some containers write (AIOMetadata, AIOManager, MediaFlow) show as "[32m" text: dropped on the way in.
+const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
+
 // One log line, split the way AIOStreams' own viewer shows it: time, level, [module] message, then the rest.
-function parse(raw) {
+function parse(line) {
+  const raw = line.replace(ANSI, "");
   const m = TS.exec(raw);
   let time = "", text = raw;
   if (m) {
