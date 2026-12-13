@@ -192,3 +192,10 @@ def test_restore_carries_aiometadatas_caches_into_the_restored_install():
     assert block.count("mv --") == 1 and "cp " not in block   # a rename on the same disk, never a copy
     # after the swap succeeded (so a failed swap leaves the old install whole) and before anything starts
     assert text.index('rmdir -- "$stage"') < start
+
+def test_aiometadatas_redis_has_a_limit_and_an_eviction_policy():
+    """The limit alone isn't enough: a Redis recreated on its own (new limit, new image) has no policy until AIOMetadata
+    restarts and sets one, and a full Redis with none refuses writes instead of dropping old cache entries."""
+    text = script_path("setup-aiometadata.sh").read_text(encoding="utf-8")
+    command = next(l for l in text.splitlines() if "command: redis-server" in l)
+    assert "--maxmemory ${REDIS_MAXMEMORY}" in command and "--maxmemory-policy volatile-lfu" in command

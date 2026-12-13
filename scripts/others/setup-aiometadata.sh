@@ -45,7 +45,10 @@ IMAGE_REPO="ghcr.io/cedya77/aiometadata"
 # AIOMetadata needs Redis 8 or newer (it refuses to start otherwise).
 REDIS_IMAGE="redis:8"
 # Redis is only a cache. Without a limit it never evicts anything and grows
-# for ever; with one, AIOMetadata's own eviction policy drops old entries.
+# for ever; with one, Redis drops old cache entries (volatile-lfu: only keys
+# with a lifetime, which AIOMetadata sets on everything it can rebuild).
+# AIOMetadata sets the same policy when it starts, but a Redis recreated on
+# its own would otherwise run without it until AIOMetadata restarts.
 REDIS_MAXMEMORY="512mb"
 RELEASES_API="https://api.github.com/repos/cedya77/aiometadata/releases/latest"
 
@@ -132,7 +135,7 @@ services:
     image: ${REDIS_IMAGE}
     container_name: ${REDIS_CONTAINER}
     restart: unless-stopped
-    command: redis-server --appendonly yes --save 3600 1 --maxmemory ${REDIS_MAXMEMORY}
+    command: redis-server --appendonly yes --save 3600 1 --maxmemory ${REDIS_MAXMEMORY} --maxmemory-policy volatile-lfu
     volumes:
       - redis-data:/data
     healthcheck:
