@@ -10,6 +10,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 - **Fixed:** Backups leave out AIOMetadata's poster cache and cold store. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
 - **Fixed:** A restore keeps AIOMetadata's poster cache and cold store instead of leaving them in the folder it sets aside. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
 - AIOMetadata's Redis cache limit is now 512 MB, up from 256 MB, and it always drops old entries when full. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- AIOMetadata's Redis limit can be changed with a one-line file, `aiometadata-state/redis-maxmemory`. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
 - **Docs:** The AIOMetadata page explains its optional image cache and what a backup leaves out. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
 
 ## 10 December 2026

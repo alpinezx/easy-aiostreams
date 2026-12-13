@@ -198,4 +198,8 @@ def test_aiometadatas_redis_has_a_limit_and_an_eviction_policy():
     restarts and sets one, and a full Redis with none refuses writes instead of dropping old cache entries."""
     text = script_path("setup-aiometadata.sh").read_text(encoding="utf-8")
     command = next(l for l in text.splitlines() if "command: redis-server" in l)
-    assert "--maxmemory ${REDIS_MAXMEMORY}" in command and "--maxmemory-policy volatile-lfu" in command
+    assert "--maxmemory ${redis_limit}" in command and "--maxmemory-policy volatile-lfu" in command
+    # the limit comes from redis_maxmemory: the default, or the one-line file a user may add (never the config file,
+    # which write_config rewrites on every update), and only a whole number with mb or gb
+    assert 'redis_limit=$(redis_maxmemory)' in text and 'REDIS_LIMIT_FILE="$STATE_DIR/redis-maxmemory"' in text
+    assert "[1-9][0-9]{0,5}(mb|gb)" in text and "megabytes >= 64" in text   # whole numbers, never under 64mb

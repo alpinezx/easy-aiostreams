@@ -22,6 +22,8 @@ Everything it keeps is in `/opt/aiostreams/aiometadata-state/`:
 
 On a first run it used about 440 MB of memory, and Redis about 20 MB.
 
+Redis is capped at 512 MB. When it's full it drops the least-used cache entries, which AIOMetadata then looks up again, so nothing breaks. On a small server you may want less, and a very large setup may want more. Put a whole number and `mb` or `gb` (such as `256mb` or `1gb`, at least `64mb`) on one line in `aiometadata-state/redis-maxmemory`, then run `sudo bash setup-aiometadata.sh start-aiometadata` so it takes effect. Delete the file to go back to 512 MB. A value the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
+
 ## How it's kept private
 
 The script sets two things AIOMetadata leaves open by default:
