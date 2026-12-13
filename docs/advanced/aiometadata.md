@@ -22,7 +22,21 @@ Everything it keeps is in `/opt/aiostreams/aiometadata-state/`:
 
 On a first run it used about 440 MB of memory, and Redis about 20 MB.
 
-Redis is capped at 512 MB. When it's full it drops the least-used cache entries, which AIOMetadata then looks up again, so nothing breaks. On a small server you may want less, and a very large setup may want more. Put a whole number and `mb` or `gb` (such as `256mb` or `1gb`, at least `64mb`) on one line in `aiometadata-state/redis-maxmemory`, then run `sudo bash setup-aiometadata.sh start-aiometadata` so it takes effect. Delete the file to go back to 512 MB. A value the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
+Redis is capped at 512 MB. When it's full it drops the least-used cache entries, which AIOMetadata then looks up again, so nothing breaks. On a small server you may want less, and a very large setup may want more. To change it, write a size on one line in `aiometadata-state/redis-maxmemory` (a whole number and `mb` or `gb`, at least `64mb`), then run Start so it takes effect. For 1 GB:
+
+```bash
+echo 1gb | sudo tee /opt/aiostreams/aiometadata-state/redis-maxmemory
+sudo bash /opt/aiostreams/setup-aiometadata.sh start-aiometadata
+```
+
+Start recreates Redis for a few seconds and keeps its data. To check the limit, which is shown in bytes (`1073741824` for 1 GB), and how many entries Redis has dropped to stay under it (`0` means it never filled):
+
+```bash
+sudo docker exec aiometadata_redis redis-cli config get maxmemory
+sudo docker exec aiometadata_redis redis-cli info stats | grep evicted_keys
+```
+
+To go back to 512 MB, delete the file and run Start again. A value the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
 
 ## How it's kept private
 
