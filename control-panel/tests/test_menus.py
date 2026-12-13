@@ -177,3 +177,18 @@ def test_backup_leaves_out_what_the_add_ons_can_rebuild():
                  "aiometadata-state/data/poster-cache", "aiometadata-state/data/metacache.sqlite*",
                  "aiomanager-state/data/trace.log*"):
         assert f'--exclude="$base/{path}"' in tar_line, path
+
+
+def test_restore_carries_aiometadatas_caches_into_the_restored_install():
+    """A backup leaves AIOMetadata's caches out, so a restore on the same server has to move them from the install
+    it sets aside into the restored one, or a switch from nightly back to stable would wipe them."""
+    text = script_path("setup-backup.sh").read_text(encoding="utf-8")
+    marker = "AIOMetadata's caches (poster cache, cold store, lookup files)"
+    assert marker in text, "the comment above the cache carry-over block moved: update this test"
+    start = text.index(marker)
+    block = text[start:text.index("local conf_stage_dir=", start)]
+    for name in ("poster-cache", "metacache.sqlite*", "*.cache", "imdb-ratings.bin"):
+        assert f'/{name}' in block, name
+    assert block.count("mv --") == 1 and "cp " not in block   # a rename on the same disk, never a copy
+    # after the swap succeeded (so a failed swap leaves the old install whole) and before anything starts
+    assert text.index('rmdir -- "$stage"') < start
