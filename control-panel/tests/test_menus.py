@@ -203,3 +203,4 @@ def test_aiometadatas_redis_has_a_limit_and_an_eviction_policy():
     # which write_config rewrites on every update), and only a whole number with mb or gb
     assert 'redis_limit=$(redis_maxmemory)' in text and 'REDIS_LIMIT_FILE="$STATE_DIR/redis-maxmemory"' in text
     assert "[1-9][0-9]{0,5}(mb|gb)" in text and "megabytes >= 64" in text   # whole numbers, never under 64mb
+    assert "to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory" in text   # Status says how

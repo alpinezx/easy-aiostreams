@@ -507,6 +507,8 @@ do_status() {
         echo "Cache:       RUNNING (Redis, limited to ${running_limit:-$wanted_limit})"
         [[ -z "$running_limit" || "$running_limit" == "$wanted_limit" ]] || \
             echo "             (the next Start will use ${wanted_limit})"
+        [[ -f "$REDIS_LIMIT_FILE" ]] || \
+            echo "             (to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory, then Start)"
     else
         echo "Cache:       STOPPED"
     fi
