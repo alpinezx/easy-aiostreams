@@ -45,6 +45,9 @@ const QUIET = [
   /\[Cache-Health\] ℹ /,   // aiometadata-cache-stats
   /\[HTTP-Timing\]\s+WARN\s.* took \d+ms/,   // aiometadata-slow-answer
   /WARN\s+Did not close cleanly: /,   // aiometadata-unclean-close
+  /\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$/,   // aiometadata-image-warm
+  /\[[A-Za-z][\w-]*\]\s+WARN\s+(?!.*([Ff]ail|not set|not configured|[Nn]ot found|refused|[Dd]enied|[Uu]nauthori[sz]ed|[Ii]nvalid|quota|exceeded|ECONN|[Tt]imed? ?out|[Ee]rror|[Dd]ropp|queue is full|over capacity))/,   // aiometadata-plain-warning
+  /WARN\s+\[Dashboard\] Restart requested from UI/,   // aiometadata-dashboard-restart
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;
 const RESTART_WINDOW = 10;
@@ -76,8 +79,12 @@ const SKIP = new Set(["level", "time", "ts", "module", "logger", "msg", "message
 
 const fmtVal = (v) => (typeof v === "string" ? v : JSON.stringify(v));
 
+// Colour codes some containers write (AIOMetadata, AIOManager, MediaFlow) show as "[32m" text: dropped on the way in.
+const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
+
 // One log line, split the way AIOStreams' own viewer shows it: time, level, [module] message, then the rest.
-function parse(raw) {
+function parse(line) {
+  const raw = line.replace(ANSI, "");
   const m = TS.exec(raw);
   let time = "", text = raw;
   if (m) {
@@ -141,8 +148,8 @@ export function scan(raws) {
 }
 
 const isCaddy = () => current === "caddy";
-// Logs with a Hide noise switch: Caddy's, and the Cloudflare Tunnel's and VPN tunnel's grey lines.
-const hasNoise = () => isCaddy() || current === "cloudflared" || current === "gluetun";
+// Logs with a Hide noise switch: Caddy's, and the grey lines of the Cloudflare Tunnel, VPN tunnel and AIOMetadata.
+const hasNoise = () => isCaddy() || current === "cloudflared" || current === "gluetun" || current === "aiometadata";
 // The level chips: each line counts as one of INFO, WARN, ERROR or, on those logs, NOISE. With
 // none picked every line shows (less the noise, with Hide noise on); NOISE overrides Hide noise.
 const noiseChip = () => hasNoise() && levels.has("noise");

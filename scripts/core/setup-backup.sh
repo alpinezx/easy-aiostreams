@@ -269,11 +269,16 @@ do_backup() {
     started=$SECONDS
     # Sorted, so backup-info sits near the start and the panel can read it
     # without unpacking the whole archive. AIOMetadata's lookup files (about
-    # 50 MB) are left out: it downloads them again when it starts. So are
-    # AIOManager's debug traces, written only when tracing is switched on.
+    # 50 MB) are left out: it downloads them again when it starts. So are its
+    # poster cache (poster-cache/, filled only if the built-in image cache is
+    # switched on) and its metadata cold store (metacache.sqlite and its
+    # journal files, only if that is switched on): both rebuild themselves and
+    # can grow to gigabytes. So are AIOManager's debug traces, written only
+    # when tracing is switched on.
     if ( umask 077; tar --warning=no-file-changed --sort=name --exclude="$base/caddy-logs" \
             --exclude="$base/public-ip" --exclude="$base/backup-last-run" --exclude="$base/backup-resumes" \
             --exclude="$base/aiometadata-state/data/*.cache" --exclude="$base/aiometadata-state/data/imdb-ratings.bin" \
+            --exclude="$base/aiometadata-state/data/poster-cache" --exclude="$base/aiometadata-state/data/metacache.sqlite*" \
             --exclude="$base/aiomanager-state/data/trace.log*" \
             -czf "$out" -C "$(dirname "$INSTALL_DIR")" "$base" ); then
         tar_status=0
@@ -1781,6 +1786,28 @@ do_restore() {
         error "Couldn't move the restored install into $INSTALL_DIR. Nothing was started."
     fi
     rmdir -- "$stage" 2>/dev/null || true
+
+    # AIOMetadata's caches (poster cache, cold store, lookup files) aren't in a
+    # backup (see do_backup) and are only this server's to rebuild, so they move
+    # from the install set aside into the restored one: a restore, say from
+    # nightly back to stable, keeps them warm and doesn't leave gigabytes in the
+    # pre-restore folder. Same disk, so each is a rename. The add-ons are still
+    # stopped here. Only when the restored install has AIOMetadata's data folder.
+    if [[ -n "$aside" && -d "$aside/aiometadata-state/data" && -d "$INSTALL_DIR/aiometadata-state/data" ]]; then
+        local cache_item cache_name cache_moved=0
+        for cache_item in "$aside/aiometadata-state/data"/poster-cache "$aside/aiometadata-state/data"/metacache.sqlite* \
+                "$aside/aiometadata-state/data"/*.cache "$aside/aiometadata-state/data"/imdb-ratings.bin; do
+            [[ -e "$cache_item" ]] || continue
+            cache_name=$(basename "$cache_item")
+            [[ -e "$INSTALL_DIR/aiometadata-state/data/$cache_name" ]] && continue
+            if mv -- "$cache_item" "$INSTALL_DIR/aiometadata-state/data/$cache_name" 2>/dev/null; then
+                cache_moved=$((cache_moved + 1))
+            else
+                warn "Couldn't move AIOMetadata's $cache_name into the restored install; it stays in $aside and AIOMetadata rebuilds it."
+            fi
+        done
+        [[ $cache_moved -eq 0 ]] || echo "Kept AIOMetadata's caches: moved from the old install into the restored one."
+    fi
 
     local conf_stage_dir="$INSTALL_DIR/vpn-state/original-confs"
     local conf_restored_count=0 f

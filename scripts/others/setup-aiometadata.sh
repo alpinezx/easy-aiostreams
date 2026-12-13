@@ -45,9 +45,38 @@ IMAGE_REPO="ghcr.io/cedya77/aiometadata"
 # AIOMetadata needs Redis 8 or newer (it refuses to start otherwise).
 REDIS_IMAGE="redis:8"
 # Redis is only a cache. Without a limit it never evicts anything and grows
-# for ever; with one, AIOMetadata's own eviction policy drops old entries.
-REDIS_MAXMEMORY="256mb"
+# for ever; with one, Redis drops old cache entries (volatile-lfu: only keys
+# with a lifetime, which AIOMetadata sets on everything it can rebuild).
+# AIOMetadata sets the same policy when it starts, but a Redis recreated on
+# its own would otherwise run without it until AIOMetadata restarts.
+REDIS_MAXMEMORY="512mb"
+# Someone who wants another limit (a small server, a very large setup) writes it,
+# such as 256mb or 1gb, on its own line in this file. A separate file, because
+# the config file is rewritten on every update. Units: mb or gb, whole numbers,
+# at least 64mb (a smaller Redis fills with keys that never expire and then
+# refuses writes instead of evicting).
+REDIS_LIMIT_FILE="$STATE_DIR/redis-maxmemory"
 RELEASES_API="https://api.github.com/repos/cedya77/aiometadata/releases/latest"
+
+# The limit Redis runs with: the file above when it holds a usable value, else
+# the default. A value that isn't usable is reported (on stderr, since callers
+# capture the answer) and ignored, so a typo never leaves Redis unlimited.
+redis_maxmemory() {
+    local wanted=""
+    if [[ -f "$REDIS_LIMIT_FILE" ]]; then
+        wanted=$(tr -d '[:space:]' < "$REDIS_LIMIT_FILE" | tr '[:upper:]' '[:lower:]')
+        if [[ "$wanted" =~ ^[1-9][0-9]{0,5}(mb|gb)$ ]]; then
+            local megabytes=${wanted%[mg]b}
+            [[ "$wanted" == *gb ]] && megabytes=$((megabytes * 1024))
+            if (( megabytes >= 64 )); then
+                echo "$wanted"
+                return 0
+            fi
+        fi
+        echo "Ignoring $REDIS_LIMIT_FILE: use a whole number and mb or gb, at least 64mb, such as 256mb or 1gb. Using $REDIS_MAXMEMORY." >&2
+    fi
+    echo "$REDIS_MAXMEMORY"
+}
 
 ensure_shared_network() {
     docker network inspect "$SHARED_NET" >/dev/null 2>&1 || \
@@ -109,6 +138,8 @@ write_env_file() {
 write_compose() {
     write_env_file
     mkdir -p "$DATA_DIR"
+    local redis_limit
+    redis_limit=$(redis_maxmemory)
     cat > "$AIOM_COMPOSE" << EOF
 name: aiometadata
 services:
@@ -132,7 +163,7 @@ services:
     image: ${REDIS_IMAGE}
     container_name: ${REDIS_CONTAINER}
     restart: unless-stopped
-    command: redis-server --appendonly yes --save 3600 1 --maxmemory ${REDIS_MAXMEMORY}
+    command: redis-server --appendonly yes --save 3600 1 --maxmemory ${redis_limit} --maxmemory-policy volatile-lfu
     volumes:
       - redis-data:/data
     healthcheck:
@@ -468,7 +499,16 @@ do_status() {
         echo "AIOMetadata: STOPPED"
     fi
     if container_running "$REDIS_CONTAINER"; then
-        echo "Cache:       RUNNING (Redis, limited to ${REDIS_MAXMEMORY})"
+        # What the compose file gave it, which is what runs; a different one in
+        # the limit file only takes effect at the next Start.
+        local running_limit wanted_limit
+        running_limit=$(sed -n 's/.*--maxmemory \([^ ]*\) .*/\1/p' "$AIOM_COMPOSE" 2>/dev/null | head -n 1)
+        wanted_limit=$(redis_maxmemory)
+        echo "Cache:       RUNNING (Redis, limited to ${running_limit:-$wanted_limit})"
+        [[ -z "$running_limit" || "$running_limit" == "$wanted_limit" ]] || \
+            echo "             (the next Start will use ${wanted_limit})"
+        [[ -f "$REDIS_LIMIT_FILE" ]] || \
+            echo "             (to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory, then Start)"
     else
         echo "Cache:       STOPPED"
     fi

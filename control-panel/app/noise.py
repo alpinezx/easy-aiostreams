@@ -133,6 +133,20 @@ RULES: tuple[Rule, ...] = (
     Rule("aiometadata-unclean-close", AIOM, r'WARN\s+Did not close cleanly: ', A, "QUIET",
          "A connection (Redis or another store) not closed neatly as it stopped (a restart, update or backup's "
          "pause). A lost or refused connection says something else and stays."),
+    Rule("aiometadata-image-warm", AIOM,
+         r'\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|'
+         r'\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$', A, "QUIET",
+         "The image warmer's summary at info level (\"Image warming idle: 6872 fetched, 0 failed, ...\") and its "
+         "per-kind lines under it: counts, not failures. A summary or line reporting any failed, dropped or "
+         "over-capacity image stays, and so do its WARN and ERROR lines."),
+    Rule("aiometadata-plain-warning", AIOM, r'\[[A-Za-z][\w-]*\]\s+WARN\s+(?!.*([Ff]ail|not set|not configured|[Nn]ot found|refused|[Dd]enied|[Uu]nauthori[sz]ed|[Ii]nvalid|quota|exceeded|ECONN|[Tt]imed? ?out|[Ee]rror|[Dd]ropp|queue is full|over capacity))', A, "QUIET",
+         "AIOMetadata's everyday warnings (\"[ID-Mapper] WARN No IMDB ID provided\", a list page past the end, an "
+         "event-loop stall, a lookup that has no match): they happen all day and mean nothing is broken. Any warning "
+         "that says failed, not set, not configured, not found, refused, denied, invalid, quota, error, timed out or dropped "
+         "stays, and so do all its ERROR lines."),
+    Rule("aiometadata-dashboard-restart", AIOM, r'WARN\s+\[Dashboard\] Restart requested from UI', A, "QUIET",
+         "Someone pressed Restart in AIOMetadata's own Dashboard. A restart nobody asked for shows up as the "
+         "container stopping, not here."),
 
     # The card only
     Rule("vpn-drop-healed", VPN, r'restarting VPN because it failed to pass the healthcheck|getting public IP address information',

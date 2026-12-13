@@ -2,6 +2,17 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 13 December 2026
+
+- **Fixed:** AIOMetadata's everyday warnings and image-warming summaries no longer show as red log alerts; failures and errors still do. (Panel 1.76.7, [#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- AIOMetadata's log page has Hide noise and a NOISE filter, like the other logs. (Panel 1.76.7, [#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- **Fixed:** Logs no longer show colour codes as text in MediaFlow's, AIOMetadata's and AIOManager's lines. (Panel 1.76.7, [#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- **Fixed:** Backups leave out AIOMetadata's poster cache and cold store. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- **Fixed:** A restore keeps AIOMetadata's poster cache and cold store instead of leaving them in the folder it sets aside. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- AIOMetadata's Redis cache limit is now 512 MB, up from 256 MB, and it always drops old entries when full. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- AIOMetadata's Redis limit can be changed with a one-line file, `aiometadata-state/redis-maxmemory`. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+- **Docs:** The AIOMetadata page explains its optional image cache and what a backup leaves out. ([#267](https://github.com/alpinezx/easy-aiostreams/pull/267))
+
 ## 10 December 2026
 
 - **Fixed:** On Debian, Check now updates System updates' Checked time. (Panel 1.76.6, [#266](https://github.com/alpinezx/easy-aiostreams/pull/266))

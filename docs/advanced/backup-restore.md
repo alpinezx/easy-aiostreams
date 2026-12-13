@@ -207,7 +207,12 @@ script detects the existing install folder, warns you that
 restoring will **replace** it (including its `SECRET_KEY`), and moves the
 current one aside, right next to it (e.g.
 `/opt/aiostreams.pre-restore-YYYYMMDD-HHMMSS`) rather than deleting it
-outright, so you can recover if you picked the wrong tarball.
+outright, so you can recover if you picked the wrong tarball. AIOMetadata's
+caches (its poster cache and cold store, which a backup leaves out) are moved
+from that folder into the restored install, so they stay warm and don't pile
+up in the folder set aside. To start them fresh instead, stop AIOMetadata and
+delete `data/poster-cache` and `data/metacache.sqlite*` in its `aiometadata-state`
+folder, then start it again.
 
 Nothing is moved until the backup has been checked. The restore first makes
 sure the disk has room for the unpacked backup (and, if not, lists the

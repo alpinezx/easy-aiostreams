@@ -164,3 +164,43 @@ def test_only_the_redirect_is_left_in_the_root():
     text = (ROOT / "setup-aiostreams.sh").read_text(encoding="utf-8")
     assert "/scripts/core/setup-aiostreams.sh" in text
     assert "SELF_SCRIPT_PATH" in script_path("setup-aiostreams.sh").read_text(encoding="utf-8")
+
+
+def test_backup_leaves_out_what_the_add_ons_can_rebuild():
+    """A backup holds only what can't be fetched again. AIOMetadata's lookup files and its poster cache (gigabytes
+    once its image cache is on) rebuild themselves, and AIOManager's traces are debugging only: the tar line in
+    do_backup has to keep excluding them."""
+    text = script_path("setup-backup.sh").read_text(encoding="utf-8")
+    start = text.index("tar --warning=no-file-changed")
+    tar_line = text[start:text.index('-czf "$out"', start)]
+    for path in ("aiometadata-state/data/*.cache", "aiometadata-state/data/imdb-ratings.bin",
+                 "aiometadata-state/data/poster-cache", "aiometadata-state/data/metacache.sqlite*",
+                 "aiomanager-state/data/trace.log*"):
+        assert f'--exclude="$base/{path}"' in tar_line, path
+
+
+def test_restore_carries_aiometadatas_caches_into_the_restored_install():
+    """A backup leaves AIOMetadata's caches out, so a restore on the same server has to move them from the install
+    it sets aside into the restored one, or a switch from nightly back to stable would wipe them."""
+    text = script_path("setup-backup.sh").read_text(encoding="utf-8")
+    marker = "AIOMetadata's caches (poster cache, cold store, lookup files)"
+    assert marker in text, "the comment above the cache carry-over block moved: update this test"
+    start = text.index(marker)
+    block = text[start:text.index("local conf_stage_dir=", start)]
+    for name in ("poster-cache", "metacache.sqlite*", "*.cache", "imdb-ratings.bin"):
+        assert f'/{name}' in block, name
+    assert block.count("mv --") == 1 and "cp " not in block   # a rename on the same disk, never a copy
+    # after the swap succeeded (so a failed swap leaves the old install whole) and before anything starts
+    assert text.index('rmdir -- "$stage"') < start
+
+def test_aiometadatas_redis_has_a_limit_and_an_eviction_policy():
+    """The limit alone isn't enough: a Redis recreated on its own (new limit, new image) has no policy until AIOMetadata
+    restarts and sets one, and a full Redis with none refuses writes instead of dropping old cache entries."""
+    text = script_path("setup-aiometadata.sh").read_text(encoding="utf-8")
+    command = next(l for l in text.splitlines() if "command: redis-server" in l)
+    assert "--maxmemory ${redis_limit}" in command and "--maxmemory-policy volatile-lfu" in command
+    # the limit comes from redis_maxmemory: the default, or the one-line file a user may add (never the config file,
+    # which write_config rewrites on every update), and only a whole number with mb or gb
+    assert 'redis_limit=$(redis_maxmemory)' in text and 'REDIS_LIMIT_FILE="$STATE_DIR/redis-maxmemory"' in text
+    assert "[1-9][0-9]{0,5}(mb|gb)" in text and "megabytes >= 64" in text   # whole numbers, never under 64mb
+    assert "to change it, write a size such as 1gb in aiometadata-state/redis-maxmemory" in text   # Status says how

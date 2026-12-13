@@ -7,7 +7,7 @@
 `setup-aiometadata.sh` adds a small stack of its own next to AIOStreams, the same way MediaFlow Proxy does:
 
 - **`aiometadata`**: [AIOMetadata](https://github.com/cedya77/aiometadata)'s image (`ghcr.io/cedya77/aiometadata`), pinned to an exact release such as `3.6.1`, never `latest`. Updates change the pin (see [Updates](#updates-and-going-back)).
-- **`aiometadata_redis`**: Redis 8 (AIOMetadata needs 8 or newer), capped at 256 MB. A cache only: nothing in it needs keeping.
+- **`aiometadata_redis`**: Redis 8 (AIOMetadata needs 8 or newer), capped at 512 MB. A cache only: nothing in it needs keeping.
 
 Both sit on the shared `aios_shared` Docker network with no published ports. Caddy serves the subdomain (`caddy.d/55-aiometadata.caddy`) and reverse-proxies to `aiometadata:3232`, with the HTTPS certificate handled like your main site's.
 
@@ -21,6 +21,22 @@ Everything it keeps is in `/opt/aiostreams/aiometadata-state/`:
 | `data/` | its database (`db.sqlite`), plus lookup files it downloads itself (about 50 MB) |
 
 On a first run it used about 440 MB of memory, and Redis about 20 MB.
+
+Redis is capped at 512 MB. When it's full it drops the least-used cache entries, which AIOMetadata then looks up again, so nothing breaks. On a small server you may want less, and a very large setup may want more. To change it, write a size on one line in `aiometadata-state/redis-maxmemory` (a whole number and `mb` or `gb`, at least `64mb`), then run Start so it takes effect. For 1 GB:
+
+```bash
+echo 1gb | sudo tee /opt/aiostreams/aiometadata-state/redis-maxmemory
+sudo bash /opt/aiostreams/setup-aiometadata.sh start-aiometadata
+```
+
+Start recreates Redis for a few seconds and keeps its data. To check the limit, which is shown in bytes (`1073741824` for 1 GB), and how many entries Redis has dropped to stay under it (`0` means it never filled):
+
+```bash
+sudo docker exec aiometadata_redis redis-cli config get maxmemory
+sudo docker exec aiometadata_redis redis-cli info stats | grep evicted_keys
+```
+
+To go back to 512 MB, delete the file and run Start again. A value the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
 
 ## How it's kept private
 
@@ -64,7 +80,9 @@ The control panel checks GitHub for new releases at most every 3 hours, only whi
 
 A backup holds `aiometadata-state/`: its settings, database (configurations, your Built-in keys, Dashboard settings) and a note of whether it was running. To get a consistent copy of the database, AIOStreams and AIOMetadata are paused together for a few seconds while it's copied.
 
-Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, and Redis, which is only a cache.
+Left out: the lookup files in `data/` (`*.cache`, `imdb-ratings.bin`), which AIOMetadata downloads again by itself after a restore, its poster cache (`data/poster-cache/`) and metadata cold store (`data/metacache.sqlite`), which exist only if you switch those on, and Redis, which is only a cache.
+
+AIOMetadata's built-in image cache and meta cold store are off by default, and the script never switches them on. If you do, posters are stored in `data/poster-cache/` (up to 10 GB by default) and the cold store in `data/metacache.sqlite` (up to 2 GB by default), so set limits that suit your disk. Leave both at their default places so backups keep skipping them.
 
 A restore checks AIOMetadata's subdomain points at the server, then starts it again if it was running. Restoring over SSH on a new server or domain offers to move it to a new subdomain: its address, its Caddy site and its certificate all follow. Its configurations then live at a new address, so install them in your apps again. The control panel's **Restore** is for rolling the same server back only, and refuses a backup whose AIOMetadata subdomain differs from this server's.
 
