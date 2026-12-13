@@ -46,8 +46,7 @@ const QUIET = [
   /\[HTTP-Timing\]\s+WARN\s.* took \d+ms/,   // aiometadata-slow-answer
   /WARN\s+Did not close cleanly: /,   // aiometadata-unclean-close
   /\[ImageWarm\] ℹ (?!.*\b[1-9]\d* (failed|dropped|over capacity))|\b(poster|background|landscape|logo|thumbnail|cast|collection)s?: \d+ fetched,.* 0 failed$/,   // aiometadata-image-warm
-  /\[MDBList\]\s+WARN\s+Requested offset \d+ exceeds total items \d+ for list \d+/,   // aiometadata-list-page-past-end
-  /\[ID-Mapper\]\s+WARN\s+\[ID Mapper\] No IMDB ID provided/,   // aiometadata-no-imdb-id
+  /\[[A-Za-z][\w-]*\]\s+WARN\s+(?!.*([Ff]ail|not set|not configured|[Nn]ot found|refused|[Dd]enied|[Uu]nauthori[sz]ed|[Ii]nvalid|quota|exceeded|ECONN|[Tt]imed? ?out|[Ee]rror|[Dd]ropp|queue is full|over capacity))/,   // aiometadata-plain-warning
   /WARN\s+\[Dashboard\] Restart requested from UI/,   // aiometadata-dashboard-restart
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;

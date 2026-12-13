@@ -139,12 +139,11 @@ RULES: tuple[Rule, ...] = (
          "The image warmer's summary at info level (\"Image warming idle: 6872 fetched, 0 failed, ...\") and its "
          "per-kind lines under it: counts, not failures. A summary or line reporting any failed, dropped or "
          "over-capacity image stays, and so do its WARN and ERROR lines."),
-    Rule("aiometadata-list-page-past-end", AIOM, r'\[MDBList\]\s+WARN\s+Requested offset \d+ exceeds total items \d+ for list \d+', A, "QUIET",
-         "An app scrolled to the end of an MDBList list and asked for a page past it: the list is shorter than the "
-         "page asked for, nothing is missing."),
-    Rule("aiometadata-no-imdb-id", AIOM, r'\[ID-Mapper\]\s+WARN\s+\[ID Mapper\] No IMDB ID provided', A, "QUIET",
-         "A lookup for a title that has no IMDB ID, which happens for some lists and catalogues. Other ID Mapper "
-         "warnings stay."),
+    Rule("aiometadata-plain-warning", AIOM, r'\[[A-Za-z][\w-]*\]\s+WARN\s+(?!.*([Ff]ail|not set|not configured|[Nn]ot found|refused|[Dd]enied|[Uu]nauthori[sz]ed|[Ii]nvalid|quota|exceeded|ECONN|[Tt]imed? ?out|[Ee]rror|[Dd]ropp|queue is full|over capacity))', A, "QUIET",
+         "AIOMetadata's everyday warnings (\"[ID-Mapper] WARN No IMDB ID provided\", a list page past the end, an "
+         "event-loop stall, a lookup that has no match): they happen all day and mean nothing is broken. Any warning "
+         "that says failed, not set, not configured, not found, refused, denied, invalid, quota, error, timed out or dropped "
+         "stays, and so do all its ERROR lines."),
     Rule("aiometadata-dashboard-restart", AIOM, r'WARN\s+\[Dashboard\] Restart requested from UI', A, "QUIET",
          "Someone pressed Restart in AIOMetadata's own Dashboard. A restart nobody asked for shows up as the "
          "container stopping, not here."),
