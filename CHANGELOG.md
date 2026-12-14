@@ -4,7 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 14 December 2026
 
-- **Fixed:** AIOMetadata's "Rejected nameToImdb match ... failed title verification" lines no longer show as red log alerts. (Panel 1.76.9)
+- **Fixed:** AIOMetadata's "Rejected nameToImdb match ... failed title verification" lines no longer show as red log alerts. (Panel 1.76.9, [#269](https://github.com/alpinezx/easy-aiostreams/pull/269))
 
 ## 13 December 2026
 
