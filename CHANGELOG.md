@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 14 December 2026
+
+- **Fixed:** AIOMetadata's "Rejected nameToImdb match ... failed title verification" lines no longer show as red log alerts. (Panel 1.76.9, [#269](https://github.com/alpinezx/easy-aiostreams/pull/269))
+
 ## 13 December 2026
 
 - AIOMetadata's menu has a Cache memory limit option, and `set-redis-limit` sets it without questions. ([#268](https://github.com/alpinezx/easy-aiostreams/pull/268))

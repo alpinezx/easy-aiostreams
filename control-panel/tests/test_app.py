@@ -1485,7 +1485,7 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
     js = (Path(__file__).resolve().parents[1] / "web" / "js" / "logs.js").read_text(encoding="utf-8")
     block = re.search(r"const QUIET = \[(.*?)\n\];", js, re.S).group(1)
     quiet = [re.compile(p) for p in re.findall(r"^\s*/(.+)/,", block, re.M)]
-    assert len(quiet) == 19
+    assert len(quiet) == 20
     grey = [
         # gluetun's first health check, before its DNS was up: it restarted the tunnel itself and was fine seconds later
         '2026-11-18T14:52:57Z WARN [vpn] restarting VPN because it failed to pass the healthcheck: startup check: all check tries failed: parallel attempt 1/2 failed: dialing: dial tcp4: lookup cloudflare.com: i/o timeout, parallel attempt 2/2 failed: dialing: dial tcp4: lookup github.com: i/o timeout',
@@ -1543,8 +1543,13 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         # TMDB has no such ID, and the 404's body AIOMetadata then cancels (code 20), as seen on a real server
         '2026-12-13T22:20:05.279220474Z  WARN  [TMDB] Resource not found for /movie/450530',
         '2026-12-13T22:20:05.278479780Z [HTTP-Timing]  WARN  GET api.themoviedb.org/3/movie/450530 failed after 120ms (20): waiting for a connection 0ms, server 119ms, body 1ms',
+        # a title lookup whose wrong match AIOMetadata's own check rejected, and its own repeat counter
+        ' WARN  [TMDB] Rejected nameToImdb match for movie 1 ("A"): tt1 ("B") failed title verification (repeated 3 times)',
+        '2026-12-13T22:20:05.1Z  WARN  [TMDB] Rejected nameToImdb match for movie 807943 ("Ar"): tt0993840 ("Army of the Dead") failed title verification',
     ]
     red = [
+        # the same wording followed by something else is not this rule
+        ' WARN  [TMDB] Rejected nameToImdb match for movie 1 ("A"): tt1 ("B") failed title verification: request failed',
         # the image warmer reporting a real problem stays
         '[ImageWarm] ℹ Image warming idle — 6872 fetched, 0 skipped, 0 already fresh, 0 rendered, 12 failed, 0 dropped, 0 over capacity',
         '[ImageWarm] ℹ Image warming idle — 500 fetched, 0 skipped, 0 already fresh, 0 rendered, 0 failed, 3 dropped, 0 over capacity',
@@ -1620,7 +1625,8 @@ def test_noise_rules_table():
              ("aiometadata-cache-stats", "aiometadata"), ("aiometadata-slow-answer", "aiometadata"),
              ("aiometadata-unclean-close", "aiometadata"), ("aiometadata-image-warm", "aiometadata"),
              ("aiometadata-plain-warning", "aiometadata"), ("aiometadata-dashboard-restart", "aiometadata"),
-             ("aiometadata-tmdb-missing", "aiometadata"), ("aiometadata-answer-dropped", "aiometadata")]
+             ("aiometadata-tmdb-missing", "aiometadata"), ("aiometadata-title-rejected", "aiometadata"),
+             ("aiometadata-answer-dropped", "aiometadata")]
     assert got == [
         *[(name, C, True, A, "NOISE") for name in noise],
         ("aiostreams-cut-by-restart", C, True, (n.BEFORE_CADDY_STOP,), "CUT_BY_AIOS"),

@@ -49,6 +49,7 @@ const QUIET = [
   /\[[A-Za-z][\w-]*\]\s+WARN\s+(?!.*([Ff]ail|not set|not configured|[Nn]ot found|refused|[Dd]enied|[Uu]nauthori[sz]ed|[Ii]nvalid|quota|exceeded|ECONN|[Tt]imed? ?out|[Ee]rror|[Dd]ropp|queue is full|over capacity))/,   // aiometadata-plain-warning
   /WARN\s+\[Dashboard\] Restart requested from UI/,   // aiometadata-dashboard-restart
   /\[TMDB\] Resource not found for \//,   // aiometadata-tmdb-missing
+  /\[TMDB\] Rejected nameToImdb match for .* failed title verification( \(repeated \d+ times\))?$/,   // aiometadata-title-rejected
   /\[HTTP-Timing\]\s+WARN\s.* failed after \d+ms \(20\): waiting for a connection \d+ms, server \d+ms, body \d{1,3}ms\b/,   // aiometadata-answer-dropped
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;
