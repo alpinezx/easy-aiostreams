@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 14 December 2026
 
+- AIOMetadata's cache limit option shows how much memory the cache uses now. (Scripts only)
 - The arrow in the Overview's updates pill sits closer to its text. (Panel 1.76.11)
 - Log alerts' Settings list a short note before the services that start switched off (AIOStreams and the add-ons): they can be chatty, and some of their warnings are harmless. (Panel 1.76.10)
 - **Fixed:** AIOMetadata's "Rejected nameToImdb match ... failed title verification" lines no longer show as red log alerts. (Panel 1.76.9, [#269](https://github.com/alpinezx/easy-aiostreams/pull/269))
