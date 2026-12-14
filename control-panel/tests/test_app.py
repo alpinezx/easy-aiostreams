@@ -1010,6 +1010,8 @@ def test_log_warnings_hidden(client):
     try:
         # A fresh install: the core services on, the optional add-ons off
         assert client.get("/api/log-warnings").json()["hidden"] == addons
+        # The dialog's divider sits before the services that start off: it reads this list
+        assert client.get("/api/log-warnings").json()["off_by_default"] == addons
         assert {"caddy", "gluetun", "cloudflared", "aios-ui"} <= seen[-1]
         assert not seen[-1] & m.WARN_OFF_BY_DEFAULT
         r = client.put("/api/log-warnings/hidden", json={"hidden": ["caddy", "gluetun", "caddy", "not-a-service"]})

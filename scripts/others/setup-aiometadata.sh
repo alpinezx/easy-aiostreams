@@ -92,6 +92,28 @@ running_redis_limit() {
     sed -n 's/.*--maxmemory \([^ ]*\) .*/\1/p' "$AIOM_COMPOSE" 2>/dev/null | head -n 1 || true
 }
 
+# How much memory the cache uses now, in the limit's own units (mb of 1024 kb,
+# gb with one decimal from 1024mb), as Redis itself counts it.
+redis_in_use() {
+    local bytes megabytes
+    if ! container_running "$REDIS_CONTAINER"; then
+        echo "unknown (Redis isn't running)"
+        return 0
+    fi
+    bytes=$(timeout 5 docker exec "$REDIS_CONTAINER" redis-cli INFO memory 2>/dev/null \
+        | tr -d '\r' | sed -n 's/^used_memory:\([0-9]*\)$/\1/p' || true)
+    if [[ -z "$bytes" ]]; then
+        echo "unknown (Redis didn't answer)"
+        return 0
+    fi
+    megabytes=$(( (bytes + 524288) / 1048576 ))
+    if (( megabytes >= 1024 )); then
+        awk -v b="$bytes" 'BEGIN { printf "%.1fgb\n", b / 1073741824 }'
+    else
+        echo "${megabytes}mb"
+    fi
+}
+
 # save_redis_limit <size|default>: writes the limit file, or removes it to go
 # back to the default. The size must already have passed redis_limit_ok.
 save_redis_limit() {
@@ -133,7 +155,7 @@ apply_redis_limit() {
 # set-redis-limit command does the same without questions.
 do_redis_limit() {
     load_config || error "Not set up yet. Run option 2 (Start) first."
-    local current answer
+    local current answer running
     current=$(redis_maxmemory)
     echo ""
     echo "AIOMetadata keeps what it has looked up recently (titles, posters, ratings) in a"
@@ -141,10 +163,15 @@ do_redis_limit() {
     echo "when it's full, it drops the entries used least."
     echo ""
     if [[ -f "$REDIS_LIMIT_FILE" && "$current" != "$REDIS_MAXMEMORY" ]]; then
-        echo "Limit now: ${current} (the default is ${REDIS_MAXMEMORY})"
+        echo "Current limit: ${current} (the default is ${REDIS_MAXMEMORY})"
     else
-        echo "Limit now: ${current} (the default)"
+        echo "Current limit: ${current} (the default)"
     fi
+    running=$(running_redis_limit)
+    if container_running "$REDIS_CONTAINER" && [[ -n "$running" && "$running" != "$current" ]]; then
+        echo "Redis still runs with ${running} until the next Start (option 2)."
+    fi
+    echo "In use: $(redis_in_use)"
     echo ""
     echo "On a small server, lower it (say 256mb). With many catalogs on a big server, raise it"
     echo "(say 1gb). Too low does no harm: AIOMetadata just looks things up again, a bit slower."

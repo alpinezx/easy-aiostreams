@@ -1166,12 +1166,14 @@ async function loadWarnings() {
     }
     warnData = [...rows.values()].sort((x, y) => y.at - x.at);
     warnHidden = r.hidden || [];
+    warnOffByDefault = r.off_by_default || [];
   } catch (_) { if (!warnData) warnData = null; }
   warnAt = Date.now(); warnLoading = false;
   if (lastSt) side(lastSt);
 }
 // The cog: which services' logs feed the card, a switch for each one set up here
 let warnHidden = [];
+let warnOffByDefault = [];   // the services that start switched off (main.py WARN_OFF_BY_DEFAULT)
 async function warnPick() {
   const svcs = (lastSt ? lastSt.services : []).filter((s) => s.container);
   const boxes = svcs.map((s) => {
@@ -1179,8 +1181,14 @@ async function warnPick() {
     input.checked = !warnHidden.includes(s.container);
     return [s, input];
   });
-  const el = h("div", { class: "warn-pick" }, ...boxes.map(([s, input]) =>
-    h("label", { class: "warn-pick-row" }, h("span", { text: s.name }), h("span", { class: "sw" }, input, h("i", { "aria-hidden": "true" })))));
+  const off = (s) => warnOffByDefault.includes(s.container);
+  boxes.sort((a, b) => off(a[0]) - off(b[0]));   // the services that start on first, the rest after (stable)
+  // A heads-up before the first that starts off: AIOStreams' and the add-ons' warnings are often harmless
+  const el = h("div", { class: "warn-pick" }, ...boxes.flatMap(([s, input], i) => {
+    const row = h("label", { class: "warn-pick-row" }, h("span", { text: s.name }), h("span", { class: "sw" }, input, h("i", { "aria-hidden": "true" })));
+    return off(s) && !(i && off(boxes[i - 1][0]))
+      ? [h("div", { class: "warn-pick-note", text: "Off by default. These can be chatty. Some of their warnings are harmless." }), row] : [row];
+  }));
   const res = await ask({ title: "Show warnings from", body: "Which services' logs this card reads. Every device shows the same.",
     confirmLabel: "Save", options: { el, read: () => ({
       hidden: boxes.filter(([, i]) => !i.checked).map(([s]) => s.container),
