@@ -624,6 +624,7 @@ button.chip:hover { text-decoration: underline; }
 .card-cog svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .warn-pick { display: grid; margin: 0 0 18px; }
 .warn-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+.warn-pick-note { margin-top: 12px; padding: 12px 0 8px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--faint); }
 .warn-pick-row:last-child { border-bottom: 1px solid var(--line-soft); }
 /* No buttons on folded cards: Update and Restart stack are quiet links in the top right, like Details */
 .folded .btn.fold-act { background: none; border: 0; padding: 0; min-height: 0; font-size: .86rem; font-weight: 400; color: var(--dim); box-shadow: none; }

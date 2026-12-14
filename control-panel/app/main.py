@@ -1181,7 +1181,7 @@ async def log_warnings(user: str = Depends(current_user)):
         _warn_cache["at"] = time.time()
     data, resumes = _warn_cache["data"]
     return {"services": after_clear(card_lines(data, resumes, _job_windows()), _warn_cleared_at()),
-            "hidden": hidden}
+            "hidden": hidden, "off_by_default": sorted(WARN_OFF_BY_DEFAULT)}
 
 
 # The card's own bin: lines up to then leave the card on every device. Docker's logs and
