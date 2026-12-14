@@ -151,6 +151,9 @@ RULES: tuple[Rule, ...] = (
     Rule("aiometadata-tmdb-missing", AIOM, r'\[TMDB\] Resource not found for \/', A, "QUIET",
          "TMDB has no such title or ID (a 404); AIOMetadata carries on without it. Only this wording: a missing or "
          "rejected API key says something else and stays."),
+    Rule("aiometadata-title-rejected", AIOM, r'\[TMDB\] Rejected nameToImdb match for .* failed title verification( \(repeated \d+ times\))?$', A, "QUIET",
+         "AIOMetadata looked a title up by name, got the wrong film back and its own check threw the match out. "
+         "That check working is the normal outcome, for any title. Only this wording: other failures stay."),
     Rule("aiometadata-answer-dropped", AIOM,
          r'\[HTTP-Timing\]\s+WARN\s.* failed after \d+ms \(20\): waiting for a connection \d+ms, server \d+ms, body \d{1,3}ms\b',
          A, "QUIET",
