@@ -3000,7 +3000,7 @@ a.btn .ext { margin-left: 0; vertical-align: 0; }
   .maint-card > .fs-sys > .stat { border-top: 1px solid var(--line-soft); }
   .maint-card.mfold.folded > .cl-block:not(.cl-keep) { display: none; } .maint-card.mfold.folded > .cl-block { border-top: 0; padding-top: 12px; } }
 /* The Overview's updates pill (scripts.js pill) */
-.scripts-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.scripts-pill { display: inline-flex; align-items: center; gap: 0; cursor: pointer; }
 .scripts-pill .up-part { white-space: nowrap; }
 /* The card a click on the pill scrolls to: a soft accent glow, starting once the scroll has mostly settled.
    The glow is painted once on an overlay and only its opacity is animated (cheaper than animating a blurred
