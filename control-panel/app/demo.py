@@ -616,6 +616,9 @@ class DemoBackend:
         """A backup three hours ago paused and resumed AIOStreams and the add-ons."""
         return {"*": [time.time() - 3 * 3600]}
 
+    def log_problems(self, container: str) -> list[str]:
+        return next((s["lines"] for s in self.log_warnings({container})), [])
+
     def log_stream(self, container: str, tail: int) -> FakeStream:
         return FakeStream(container, 0 if container in self._cleared_logs else tail)
 

@@ -1425,11 +1425,15 @@ a.md-link, .ln.job-before a, .rel-gh a, .drawer-foot a { text-decoration: none; 
 .lg-ln { cursor: pointer; }
 .lg-ln.open { position: sticky; left: 0; padding-right: 46px; background: var(--hover); cursor: auto; }
 .lg-json { margin: 8px -34px 2px 0; padding: 10px 12px; background: var(--sunk); border-radius: 8px; font: inherit; white-space: pre-wrap; word-break: break-word; color: var(--text); }
+/* A plain line's box holds the whole entry, so its heading stays on one line */
+.lg-ln.open.plain > .lg-msg { display: inline-block; max-width: calc(100% - 15rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .lg-cp { position: absolute; top: calc(var(--lg-pad, 7px) - 5px); right: 5px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
   border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
 .lg-cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .lg-cp:active { color: var(--text); }
 @media (hover: hover) { .lg-cp:hover { color: var(--text); background: var(--raised); } }
+/* where the older warnings and errors end and the log's last lines begin */
+.lg-gap { position: sticky; left: 0; width: fit-content; padding: 6px 12px; color: var(--dim); font-family: var(--font, inherit); }
 /* Jump to latest: a round arrow in the box's bottom right corner, clear of the scroll bars, while Auto-scroll is off
    and the newest line is well below. Sticky, not absolute: when the box's bottom is below the screen (a phone, page
    scrolled to the top) the arrow rides the screen's bottom instead, never leaving the box. The negative top margin
@@ -1482,6 +1486,7 @@ a.md-link, .ln.job-before a, .rel-gh a, .drawer-foot a { text-decoration: none; 
   :is(.lg-list.wrap .lg-ln, .lg-ln.open).quiet:has(> .lg-time) > .lg-time::before { background: var(--faint); }
   /* the time has its own row, so only that row needs room for the copy icon */
   .lg-ln.open:has(> .lg-time) { padding-right: 12px; }
+  .lg-ln.open.plain > .lg-msg { display: block; max-width: none; }
   .lg-ln.open:has(> .lg-time) > .lg-json { margin: 2px 0 2px; }   /* the grid's gap already sits above it */
 }
 

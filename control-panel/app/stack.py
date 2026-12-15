@@ -24,7 +24,7 @@ import docker
 
 from . import config
 from .actions import ADDON_STATE, ROUTABLE, SCRIPTS, Action
-from .noise import VPN_HEAL_MAX, VPN_HEAL_WITHIN, drop_self_healed  # noqa: F401  (rule vpn-drop-healed)
+from .noise import VPN_HEAL_MAX, VPN_HEAL_WITHIN, drop_self_healed, grey, never_on_card  # noqa: F401  (rule vpn-drop-healed)
 from .traffic import dev_counters, host_net
 from .wgconf import check_wireguard_conf
 
@@ -318,15 +318,36 @@ WARN_TAIL = 3000          # at most this many of a log's last lines are read
 WARN_KEEP = 300           # and at most this many hints sent per service
 
 
-def warn_hints(raw: bytes, vpn: bool = False, windows: list[tuple[float, float]] = ()) -> list[str]:
+def warn_hints(raw: bytes, vpn: bool = False, windows: list[tuple[float, float]] = (), cname: str = "") -> list[str]:
     """A log's lines (with Docker's timestamps) that may be warnings, newest last, secrets hidden.
+    The harmless ones go before the cut to WARN_KEEP: AIOMetadata logs hundreds a day.
     vpn: gluetun's log, less its drops that fixed themselves (drop_self_healed, given windows)."""
     out = []
     lines = raw.decode("utf-8", "replace").splitlines()
     for line in drop_self_healed(lines, windows) if vpn else lines:
-        if WARN_HINT.search(line):
+        if WARN_HINT.search(line) and not grey(line) and not never_on_card(cname, line):
             out.append(hide_secrets(line.rstrip("\r")))
     return out[-WARN_KEEP:]
+
+
+# A line that belongs to the entry above it: indented, or only closing a bracket (logs.js MORE is a copy)
+LOG_MORE = re.compile(r"^(\s+(?!(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b)\S|[\]})]+[,;]?$)")
+
+
+def problem_entries(raw: bytes) -> list[str]:
+    """A log's entries that may be warnings, whole (a stack trace's lines come along), for the Logs
+    page: what the card reads, however many lines have been logged since. Secrets hidden."""
+    entries: list[list[str]] = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line).partition(" ")[2]
+        if not text.strip():
+            continue
+        if entries and LOG_MORE.match(text):
+            entries[-1].append(line)
+        else:
+            entries.append([line])
+    kept = [e for e in entries if any(WARN_HINT.search(ln) for ln in e) and not grey(e[0])][-WARN_KEEP:]
+    return [hide_secrets(ln.rstrip("\r")) for e in kept for ln in e]
 
 
 
@@ -1758,7 +1779,7 @@ class Backend:
         except Exception:
             up = 0.0
         from .serverlog import host_tz
-        return {"boot_id": _read(Path("/proc/sys/kernel/random/boot_id")).strip(), "uptime": up,
+        return {"boot_id": _read(Path("/proc/sys/kernel/random/boot_id")).strip(), "uptime": up, "starts": self.last_starts(),
                 "backup_last": _read(self.p("backup-last-run")), "restart_last": _read(self.p("restart-last-run")),
                 "auto_last": _read(self.p("auto-update-last-run")),
                 "quiet": self.p("watchdog-state/config").exists() and self.watchdog_enabled(), "tz": host_tz()}
@@ -2351,7 +2372,7 @@ class Backend:
                 if c.status != "running":
                     return None
                 raw = c.logs(stream=False, timestamps=True, tail=WARN_TAIL, since=max(since, int(cleared.get(cname) or 0)))
-                return {"container": cname, "name": title, "lines": warn_hints(raw, vpn=cname == "gluetun", windows=windows)}
+                return {"container": cname, "name": title, "lines": warn_hints(raw, vpn=cname == "gluetun", windows=windows, cname=cname)}
             except Exception:
                 return None
 
@@ -2387,17 +2408,21 @@ class Backend:
         last 256, which its health checks fill within the hour."""
         since = time.time() - WARN_DAY
         out: dict[str, list[float]] = {"*": [t for t in self.backup_resume_times() if t >= since]}
-        try:
-            for c in self.client.containers.list():
-                started = (c.attrs.get("State") or {}).get("StartedAt") or ""
-                try:
-                    t = datetime.strptime(started[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
-                except ValueError:
-                    continue
-                if t >= since:
-                    out.setdefault(c.name, []).append(t)
-        except Exception:
-            pass
+        out.update({name: [t] for name, t in self.last_starts().items() if t >= since})
+        return out
+
+    def last_starts(self) -> dict[str, float]:
+        """When each running container of the stack last started. Asked by name: cheaper for Docker
+        than its container list, and serverlog.py asks every minute (it keeps the earlier starts)."""
+        out = {}
+        for _, cname, *_ in [PANEL, *SERVICES]:
+            try:
+                state = self.client.containers.get(cname).attrs.get("State") or {}
+                if state.get("Running"):
+                    out[cname] = datetime.strptime((state.get("StartedAt") or "")[:19], "%Y-%m-%dT%H:%M:%S") \
+                        .replace(tzinfo=timezone.utc).timestamp()
+            except Exception:
+                continue
         return out
 
     def log_stream(self, container: str, tail: int) -> LogStream:
@@ -2407,6 +2432,13 @@ class Backend:
         if since:
             kw["since"] = since
         return LogStream(c.logs(stream=True, follow=True, tail=tail, timestamps=True, **kw))
+
+    def log_problems(self, container: str) -> list[str]:
+        """The last day's possible warnings in one log (since its Clear, if later), from as far
+        back as log_warnings reads, so the Logs page has every line the Overview's card shows."""
+        since = max(int(time.time()) - WARN_DAY, int(self._cleared().get(container) or 0))
+        return problem_entries(self.client.containers.get(container).logs(
+            stream=False, timestamps=True, tail=WARN_TAIL, since=since))
 
     def clear_logs(self, container: str) -> str:
         """Hide everything logged so far, and keep it hidden after a reload.

@@ -128,6 +128,28 @@ def test_every_boot_of_the_last_two_days_is_kept_for_the_log_alerts(tmp_path):
     assert log.events() == []                      # quiet: the boots are kept all the same
 
 
+def test_every_container_start_of_the_last_two_days_is_kept(tmp_path):
+    """Docker knows only each container's last start: the earlier ones are kept, once each, for the
+    log alerts. Old ones go, they survive a panel restart, and a file without them (an older panel's) is fine."""
+    path = tmp_path / "s.json"
+    f = Facts(quiet=True)
+    log = ServerLog(path, f)
+    log.check(T)                                   # no starts given: nothing kept
+    assert log.starts() == {}
+    f.v["starts"] = {"aiometadata": T - 100.0, "caddy": T - 50.0}
+    log.check(T + 60)
+    log.check(T + 120)
+    f.v["starts"] = {"aiometadata": T + 130.0}     # restarted; Caddy stopped
+    log.check(T + 180)
+    assert log.starts() == {"aiometadata": [T - 100, T + 130], "caddy": [T - 50]}
+    assert ServerLog(path, f).starts() == log.starts()
+    log.check(T + 2 * 86400)
+    assert log.starts() == {"aiometadata": [T + 130]}
+    log.state["starts"] = "junk"
+    log.check(T + 2 * 86400)
+    assert log.starts() == {"aiometadata": [T + 130]}
+
+
 def test_a_panel_updated_mid_boot_adds_this_boot(tmp_path):
     """A file from a panel before the boot list: boot_id already this boot's, no list. The next look adds it."""
     path = tmp_path / "s.json"
