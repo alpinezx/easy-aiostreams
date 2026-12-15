@@ -4,11 +4,11 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 15 December 2026
 
-- **Fixed:** AIOMetadata log alerts show only problems you can act on. (Panel 1.76.12)
-- **Fixed:** Caddy errors while a service restarts no longer show as log alerts. (Panel 1.76.12)
-- **Fixed:** AIOMetadata log entries open in full on the Logs page. (Panel 1.76.12)
-- The Logs page includes the older warnings and errors the Overview shows. (Panel 1.76.12)
-- **Fixed:** Log lines marked WARN are no longer filed under ERROR. (Panel 1.76.12)
+- **Fixed:** AIOMetadata log alerts show only problems you can act on. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))
+- **Fixed:** Caddy errors while a service restarts no longer show as log alerts. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))
+- **Fixed:** AIOMetadata log entries open in full on the Logs page. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))
+- The Logs page includes the older warnings and errors the Overview shows. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))
+- **Fixed:** Log lines marked WARN are no longer filed under ERROR. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))
 
 ## 14 December 2026
 
