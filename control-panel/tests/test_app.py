@@ -792,7 +792,7 @@ def test_overview_layout(client):
 def test_log_warnings(client):
     """Recent log alerts: hints from each running service, and a Clear empties that one's."""
     login(client)
-    from app.stack import warn_hints
+    from app.stack import drop_self_healed, warn_hints
     raw = "\n".join([
         "2026-11-08T10:00:00.1Z info: [Sort] Sorted 73 streams",
         "2026-11-08T10:00:01.1Z warn: [Torbox] timed out",
@@ -835,7 +835,8 @@ def test_log_warnings(client):
         "2026-11-26T10:00:02.1Z 2026-11-26T10:00:02Z INFO [ip getter] Public IP address is 192.0.2.9 (Sweden)"]).encode()
     actions = [(t("2026-11-26T09:00:00") - 5, t("2026-11-26T09:00:03") + 60), (t("2026-11-26T09:20:00") - 5, t("2026-11-26T09:20:03") + 60)]
     assert warn_hints(switches, vpn=True, windows=actions) == []
-    assert len(warn_hints(switches, vpn=True)) == len(warn_hints(switches)) == 3
+    assert len(drop_self_healed(switches.decode().splitlines())) == len(switches.splitlines())   # not planned: all kept
+    assert len(warn_hints(switches, vpn=True)) == 1           # the start-up checks are grey anyway
     # a periodic check failing during an action still counts: only the startup check is planned
     periodic = switches.replace(b"startup check: all check tries failed:", b"full periodic check:")
     assert len(warn_hints(periodic, vpn=True, windows=actions)) == 3
@@ -935,50 +936,117 @@ def test_log_warnings_skip_caddy_missing_the_panel_right_after_its_start():
     assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["kept", "backup", "later"]
 
 
-def test_log_warnings_skip_aiostreams_cuts_right_after_it_or_the_vpn_starts():
-    """AIOStreams or gluetun restarting drops every open connection to AIOStreams, and Caddy logs each
-    "reading: ... :3000 ... reset" a few seconds later: off the card for a minute after either one's
-    start. Later on, Caddy's own start, and other Caddy errors in that minute still show."""
+def test_caddy_errors_around_a_service_restarting_stay_off_the_card():
+    """A service behind Caddy restarting (its own Restart button, SSH, a watcher): Caddy's failures to reach
+    it stay off the card from just before its start to a minute after, whatever their wording, for an
+    earlier restart of the day too. Another service's port, other times and Caddy's own trouble stay."""
     from datetime import datetime, timezone
     import app.main as m
     t = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    err = lambda msg: '{"level":"error","logger":"http.log.error","msg":"%s","request":{"uri":"/"},"status":502}' % msg
     cut = ('{"level":"warn","logger":"http.handlers.reverse_proxy","msg":"aborting with incomplete response",'
            '"upstream":"gluetun:3000","request":{"uri":"/api/v1/proxy/e.x"},'
            '"error":"reading: read tcp 172.19.0.3:34610->172.19.0.2:3000: read: connection reset by peer"}')
-    eof = cut.replace("read tcp 172.19.0.3:34610->172.19.0.2:3000: read: connection reset by peer", "unexpected EOF")
-    svc = [{"container": "caddy", "name": "Caddy", "lines": [
-        f"2026-11-28T16:39:45.1Z {cut} vpn",
-        f"2026-11-28T16:39:52.1Z {eof} vpn2",
-        '2026-11-28T16:39:50.1Z {"level":"error","msg":"dial tcp 172.19.0.2:3000: i/o timeout"} kept',
-        f"2026-11-28T17:00:05.1Z {cut} aios",
-        f"2026-11-28T18:00:05.1Z {cut} caddy",
-        f"2026-11-28T19:00:00.1Z {cut} later"]}]
-    resumes = {"gluetun": [t("2026-11-28T16:39:37")], "aiostreams": [t("2026-11-28T17:00:01")],
-               "caddy": [t("2026-11-28T18:00:01")]}
+    resumes = {"aiometadata": [t("2026-12-15T02:20:29"), t("2026-12-15T08:43:37")],
+               "gluetun": [t("2026-12-15T12:00:00")], "caddy": [t("2026-12-15T16:00:00")]}
+    gone = [
+        ("02:20:28", err("dial tcp 172.18.0.2:3232: connect: no route to host")),
+        ("02:20:30", err("dial tcp 172.18.0.2:3232: connect: connection refused")),
+        ("02:20:32", err("dial tcp 172.18.0.2:3232: i/o timeout")),
+        ("02:20:20", err("dial tcp: lookup aiometadata on 127.0.0.11:53: no such host")),
+        ("08:43:50", err("EOF")),
+        ("12:00:08", cut), ("12:00:08", cut.replace("gluetun:3000", "aiostreams:3000")),
+        ("12:00:15", cut.replace("read tcp 172.19.0.3:34610->172.19.0.2:3000: read: connection reset by peer", "unexpected EOF"))]
+    visit = lambda msg, uri: err(msg).replace('"uri":"/"', '"uri":"%s"' % uri)
+    # A port in the visitor's own address says nothing about which service failed
+    gone += [("08:43:51", visit("EOF", "/proxy?d=http://tv.example.com:8080/x"))]
+    stay = [
+        ("02:20:31", visit("dial tcp 172.18.0.7:3000: connect: connection refused", "/x?u=http://tv.example.com:3232/")),
+        ("12:00:09", err("dial tcp: lookup aiometadata on 127.0.0.11:53: no such host")),   # another's restart
+        ("02:21:40", err("dial tcp 172.18.0.2:3232: connect: connection refused")),     # later: it is down
+        ("05:00:00", err("dial tcp 172.18.0.2:3232: connect: no route to host")),
+        ("02:20:30", err("dial tcp 172.18.0.7:3000: connect: connection refused")),     # another service
+        ("12:00:08", err("dial tcp 172.18.0.2:3232: connect: connection refused")),
+        ("16:00:05", cut),                                                               # Caddy's own start
+        ("02:20:30", '{"level":"error","logger":"tls.obtain","msg":"could not get certificate from issuer"}')]
+    line = lambda at, text: f"2026-12-15T{at}.1Z {text}"
+    svc = [{"container": "caddy", "name": "Caddy", "lines": [line(*x) for x in gone + stay]},
+           {"container": "aiomanager", "name": "AIOManager", "lines": [line(*gone[0])]}]
     got = m.after_resumes(svc, resumes)
-    assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["kept", "caddy", "later"]
+    assert got[0]["lines"] == [line(*x) for x in stay]
+    assert got[1]["lines"] == svc[1]["lines"]          # only Caddy's log
 
 
-def test_caddy_refused_by_aiometadata_starting():
-    """Caddy's "dial tcp ...:3232: connection refused" (a real server's, 1.4 s after AIOMetadata's container
-    started): off the card for a minute after AIOMetadata's start. The same line at other times, after another
-    container's start, and other ports stay."""
-    from datetime import datetime, timezone
+def test_logs_page_gets_the_days_older_problems_whole():
+    """A busy log's last 300 lines can miss what the Overview shows, so the page is sent the day's possible
+    warnings too: whole entries (a stack trace's lines, even when only they say what failed), secrets hidden."""
+    import re
+    from pathlib import Path
+    from app import stack
+    at = "2026-12-15T08:32:13.67982228%dZ "
+    rows = ["[Search] fine", "", " ERROR  [Database] Write failed", "", "    at save (/app/dist/meta.js:88:9)",
+            "[Search] fine", "Could not save:", "  Error: disk full", "GET /x api_password=abc123 failed"]
+    raw = "\n".join(at % i + r for i, r in enumerate(rows)).encode()
+    got = [ln.split("Z ", 1)[1] for ln in stack.problem_entries(raw)]
+    assert got[:4] == [rows[2], rows[4], rows[6], rows[7]]
+    assert len(got) == 5 and "abc123" not in got[4]
+    js = (Path(__file__).resolve().parents[1] / "web" / "js" / "logs.js").read_text(encoding="utf-8")
+    assert re.search(r"const MORE = /(.+)/;", js).group(1) == stack.LOG_MORE.pattern
+
+
+def test_harmless_lines_dont_push_a_real_alert_out():
+    """AIOMetadata's everyday warnings go before the list is cut to its newest few hundred."""
+    from app import stack
+    at = "2026-12-15T08:32:13.679822286Z "
+    real = at + " ERROR  [Database] Write failed: SQLITE_FULL"
+    raw = "\n".join([real] + [at + "[ID-Mapper]  WARN  [ID Mapper] No IMDB ID provided"] * 900
+                    + [at + "Could not fetch meta. Error: Headers Timeout Error"] * 900).encode()
+    assert stack.warn_hints(raw, cname="aiometadata") == [real]
+    assert real not in stack.warn_hints(raw)                       # another service's lines aren't thinned that way
+    grey_only = "\n".join([real] + [at + "[ID-Mapper]  WARN  [ID Mapper] No IMDB ID provided"] * 900).encode()
+    assert stack.problem_entries(grey_only) == [real]
+
+
+def test_logs_stream_sends_older_problems_first_when_asked(client, monkeypatch):
     import app.main as m
-    t = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
-    refused = '{"level":"error","logger":"http.log.error","msg":"dial tcp 172.18.0.6:3232: connect: connection refused"}'
-    svc = [{"container": "caddy", "name": "Caddy", "lines": [
-        f"2026-12-13T22:18:23.725928730Z {refused} starting",
-        f"2026-12-13T22:19:20.1Z {refused} still-starting",
-        f"2026-12-13T22:20:30.1Z {refused} later",
-        f"2026-12-13T23:00:03.1Z {refused} after-aiostreams",
-        '2026-12-13T22:18:24.1Z {"level":"error","msg":"dial tcp 172.18.0.7:3000: connect: connection refused"} other-port']}]
-    resumes = {"aiometadata": [t("2026-12-13T22:18:22")], "aiostreams": [t("2026-12-13T23:00:00")]}
-    got = m.after_resumes(svc, resumes)
-    assert [ln.split(" ")[-1] for ln in got[0]["lines"]] == ["later", "after-aiostreams", "other-port"]
-    # AIOMetadata's own log is not this rule's business
-    own = [{"container": "aiometadata", "name": "AIOMetadata", "lines": [f"2026-12-13T22:18:23.1Z {refused} own"]}]
-    assert m.after_resumes(own, resumes)[0]["lines"] == own[0]["lines"]
+    login(client)
+    line = "2026-12-15T08:00:00.1Z error: old one"
+    monkeypatch.setattr(m.backend, "log_problems", lambda c: [line], raising=False)
+    monkeypatch.setattr(m.backend, "log_stream", lambda c, tail: m_stream(["2026-12-15T09:00:00.1Z new one"]))
+    body = client.get("/api/logs/aiostreams?tail=5&older=1").text
+    assert 0 < body.index("old one") < body.index("new one")
+    assert "old one" not in client.get("/api/logs/aiostreams?tail=5").text
+    def broken(c):
+        raise RuntimeError
+    monkeypatch.setattr(m.backend, "log_problems", broken, raising=False)
+    assert "new one" in client.get("/api/logs/aiostreams?tail=5&older=1").text
+
+
+class m_stream(list):
+    def close(self):
+        pass
+
+
+def test_aiometadata_card_shows_only_what_needs_you():
+    """AIOMetadata's everyday misses stay off the card whatever they say; a key, quota, storage or crash
+    problem still shows. Other services' lines aren't touched."""
+    from app import noise as n
+    at = "2026-12-15T08:50:36.227004577Z "
+    off = ["[AISearch]  ERROR  Raw text: [", '  {"type":"movie","title":"The Failed Example","year":2004},',
+           "[Search]  ERROR  AI search failed after 900ms: Gemini API error: This model is currently experiencing high demand.",
+           "[HTTP-Timing]  WARN  GET example.com/x failed after 5000ms (UND_ERR_HEADERS_TIMEOUT): waiting for a connection 0ms",
+           "Could not fetch meta for tt0000001 from Cinemeta for type series. Error: Headers Timeout Error",
+           "[Global-Cache]  WARN  Caching TEMPORARY_ERROR result for global:x for 60s"]
+    on = ["[TVDB]  ERROR  TVDB API Key is not configured.", "[TMDB]  ERROR  TMDB API key not found",
+          "[MDBList]  ERROR  Request failed with permanent error, no retry: Request failed with status code 403",
+          "[Search]  ERROR  AI search failed after 900ms: Gemini API error: You exceeded your current quota",
+          "[Search]  ERROR  AI search failed after 90ms: models/gemini-x is not found for API version v1beta",
+          " ERROR  [Database] Write failed: SQLITE_FULL", " ERROR  Redis connection lost: connect ECONNREFUSED 172.18.0.5:6379",
+          " ERROR  ENOSPC: no space left on device", " FATAL  Uncaught exception: boom", "[Trakt]  ERROR  Token refresh failed: token expired"]
+    got = n.card_lines([{"container": "aiometadata", "name": "", "lines": [at + x for x in off + on]},
+                        {"container": "aiostreams", "name": "", "lines": [at + x for x in off]}], {}, [])
+    assert got[0]["lines"] == [at + x for x in on]
+    assert got[1]["lines"] == [at + x for x in off]
 
 
 def test_log_warnings_card_clear(client):
@@ -1487,8 +1555,13 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
     js = (Path(__file__).resolve().parents[1] / "web" / "js" / "logs.js").read_text(encoding="utf-8")
     block = re.search(r"const QUIET = \[(.*?)\n\];", js, re.S).group(1)
     quiet = [re.compile(p) for p in re.findall(r"^\s*/(.+)/,", block, re.M)]
-    assert len(quiet) == 20
+    assert len(quiet) == 21
     grey = [
+        # the AI's answer to one search cut short
+        '[AISearch]  WARN  Direct JSON parse failed, attempting to extract JSON array from text...',
+        '[AISearch]  ERROR  No JSON array found in response text',
+        '[AISearch]  ERROR  Failed to parse JSON response from AI. Error: Unterminated string in JSON at position 1149 (line 15 column 53)',
+        '[AISearch]  ERROR  Raw text: [',
         # gluetun's first health check, before its DNS was up: it restarted the tunnel itself and was fine seconds later
         '2026-11-18T14:52:57Z WARN [vpn] restarting VPN because it failed to pass the healthcheck: startup check: all check tries failed: parallel attempt 1/2 failed: dialing: dial tcp4: lookup cloudflare.com: i/o timeout, parallel attempt 2/2 failed: dialing: dial tcp4: lookup github.com: i/o timeout',
         'ERR  error="Incoming request ended abruptly: context canceled" connIndex=3 event=1 ingressRule=1 originService=http://caddy:80',
@@ -1567,7 +1640,7 @@ def test_tunnel_noise_is_grey_and_real_failures_stay_red():
         '[HTTP-Timing]  WARN  GET api.themoviedb.org/3/tv/1/images failed after 5000ms (503): waiting for a connection 12ms',
         '[TVDB]  ERROR  TVDB API Key is not configured.',
         '[Search]  ERROR  AI search failed after 900ms: Gemini API error: You exceeded your current quota',
-        '[AISearch]  WARN  Direct JSON parse failed, attempting to extract JSON array from text...',
+        '[AISearch]  ERROR  Request failed: API key not valid',
         '[ImageWarm]  ERROR  Image fetch failed: ECONNRESET',
         '[ImageWarm]  WARN  Queue is full, dropping images',
         'ERR  error="Unable to reach the origin service. dial tcp: lookup caddy on 127.0.0.11:53: server misbehaving" connIndex=3 event=1 originService=http://caddy:80',
@@ -1628,25 +1701,23 @@ def test_noise_rules_table():
              ("aiometadata-unclean-close", "aiometadata"), ("aiometadata-image-warm", "aiometadata"),
              ("aiometadata-plain-warning", "aiometadata"), ("aiometadata-dashboard-restart", "aiometadata"),
              ("aiometadata-tmdb-missing", "aiometadata"), ("aiometadata-title-rejected", "aiometadata"),
-             ("aiometadata-answer-dropped", "aiometadata")]
+             ("aiometadata-answer-dropped", "aiometadata"), ("aiometadata-ai-answer", "aiometadata")]
     assert got == [
         *[(name, C, True, A, "NOISE") for name in noise],
         ("aiostreams-cut-by-restart", C, True, (n.BEFORE_CADDY_STOP,), "CUT_BY_AIOS"),
         *[(name, (svc,), True, A, "QUIET") for name, svc in quiet],
+        ("aiometadata-needs-you", ("aiometadata",), True, A, "card"),
         ("vpn-drop-healed", ("gluetun",), True, (n.HEALED,), "card"),
         ("away-during-action", ("caddy", "cloudflared"), False, (n.ACTION,), "card"),
         ("away-around-boot", ("caddy", "cloudflared"), False, (n.BOOT,), "card"),
         ("event-loop-stall", ("*",), True, (n.BACKUP, n.OWN_START), "card"),
         ("caddy-missing-panel", C, True, (n.OWN_START,), "card"),
-        ("aiostreams-restarted", C, True, (n.AIOS_START,), "card"),
-        ("aiometadata-starting", C, True, (n.AIOM_START,), "card"),
+        ("service-restarted", C, True, (n.SERVICE_START,), "card"),
     ]
-    by = {r.name: r.pattern for r in n.RULES}
-    assert by["aiostreams-restarted"] == by["aiostreams-cut-by-restart"]
     assert all(r.why for r in n.RULES)
     assert len({r.name for r in n.RULES}) == len(n.RULES)
-    assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.SHUTDOWN_LEAD, n.RESUME_GRACE, n.VPN_HEAL_WITHIN,
-            n.VPN_HEAL_MAX) == (10, 60, 180, 120, 60, 300, 2)
+    assert (n.RESTART_WINDOW, n.JOB_GRACE, n.BOOT_GRACE, n.SHUTDOWN_LEAD, n.RESUME_GRACE, n.STOP_LEAD,
+            n.VPN_HEAL_WITHIN, n.VPN_HEAL_MAX) == (10, 60, 180, 120, 60, 15, 300, 2)
     assert n.QUIET_WINDOW_SERVICES == {"caddy", "cloudflared"}
 
 

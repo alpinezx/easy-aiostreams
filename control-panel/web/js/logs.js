@@ -51,6 +51,7 @@ const QUIET = [
   /\[TMDB\] Resource not found for \//,   // aiometadata-tmdb-missing
   /\[TMDB\] Rejected nameToImdb match for .* failed title verification( \(repeated \d+ times\))?$/,   // aiometadata-title-rejected
   /\[HTTP-Timing\]\s+WARN\s.* failed after \d+ms \(20\): waiting for a connection \d+ms, server \d+ms, body \d{1,3}ms\b/,   // aiometadata-answer-dropped
+  /\[AISearch\]\s+(WARN|ERROR)\s+(Direct JSON parse failed|No JSON array found|Failed to parse JSON response|Raw text: )/,   // aiometadata-ai-answer
 ];
 const CADDY_STOP = /shutting down apps, then terminating|"msg":"shutdown complete"|exiting; byeee/;
 const RESTART_WINDOW = 10;
@@ -78,6 +79,8 @@ const PLAIN = /^(trace|debug|info|warn(?:ing)?|error|fatal)\s*:\s*(?:\[([^\]]+)\
 // The VPN tunnel's (gluetun's) lines: "2026-11-02T18:38:41Z INFO [wireguard] ...", its own time then the level.
 // Full-word levels only: cloudflared's INF / ERR keep the word-based guess.
 const STAMPED = /^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s+(?:\[([^\]]+)\]\s*)?(.*)$/s;
+// AIOMetadata's: "[AISearch]  WARN  Direct JSON parse failed", " ERROR  ...": the level it says, not the word "failed"
+const MARKED = /^\s*(?:\[[^\]]+\]\s+)?(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s/;
 const SKIP = new Set(["level", "time", "ts", "module", "logger", "msg", "message"]);
 
 const fmtVal = (v) => (typeof v === "string" ? v : JSON.stringify(v));
@@ -107,7 +110,9 @@ function parse(line) {
     } catch (_) {}
   } else {
     const p = PLAIN.exec(t) || STAMPED.exec(t);
+    let m2;
     if (p) { cls = LEVEL_CLS[p[1].toLowerCase()] || null; mod = p[2] || ""; msg = p[3]; }
+    else if ((m2 = MARKED.exec(text))) cls = LEVEL_CLS[m2[1].toLowerCase()];
   }
   if (!cls) cls = ERR.test(text) ? "error" : WARN.test(text) ? "warn" : "out";
   const quiet = QUIET.some((r) => r.test(raw));
@@ -115,7 +120,21 @@ function parse(line) {
   const ts = Number((CADDY_TS.exec(text) || [])[1]) || NaN;
   const cut = CUT_BY_AIOS.test(raw);
   const noise = quiet || NOISE.some((r) => r.test(raw)) || (cut && ts - lastStop <= RESTART_WINDOW);
-  return { raw, noise, time, text, cls, mod, msg, extra, ts, cut, quiet };
+  return { raw, noise, time, text, cls, mod, msg, extra, ts, cut, quiet, at: m ? Date.parse(m[1].slice(0, 23) + "Z") / 1000 : NaN };
+}
+
+// An entry written over several lines (AIOMetadata's AI answers and stack traces) reaches Docker's log as
+// one line each. One that is indented, or only closes a bracket, right after a plain-text line is part of it.
+// stack.py's LOG_MORE is a copy.
+const MORE = /^(\s+(?!(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b)\S|[\]})]+[,;]?$)/;
+const continues = (l, head) => !!head && MORE.test(l.text) && !head.text.trimStart().startsWith("{") && l.at - head.end <= 1;
+function join(head, l) {
+  head.end = l.at;
+  head.raw += "\n" + l.raw;
+  head.text += "\n" + l.text;
+  head.extra += (head.extra ? " " : "") + l.text.trim();
+  // A calm first line doesn't hide a problem told further down
+  if (head.cls === "out" && !head.quiet && !l.quiet) head.cls = l.cls;
 }
 
 // A Caddy stop marks AIOStreams cuts just before it as noise. Returns true if any line changed.
@@ -132,14 +151,15 @@ function markRestart(stop) {
 // The Overview's Recent log alerts: a log's lines sorted with this page's own rules, so
 // the card and Logs always agree on what is a warning, an error or noise. Oldest first, as sent.
 // Each comes back with `at` (when Docker got it, in seconds) for the card's "4 min ago".
-export function scan(raws) {
+// whole: lines that continue an entry join it (the Logs page's older ones; the card gets single lines).
+export function scan(raws, whole = false) {
   const saved = lastStop;
   lastStop = -Infinity;
   const out = [];
   for (const raw of raws) {
-    const l = parse(raw);
-    const m = TS.exec(raw);
-    l.at = m ? Date.parse(m[1].slice(0, 23) + "Z") / 1000 : NaN;
+    const l = parse(raw), head = out[out.length - 1];
+    if (whole && continues(l, head)) { join(head, l); continue; }
+    l.end = l.at;
     if (!isNaN(l.ts) && CADDY_STOP.test(raw)) {
       lastStop = l.ts;
       for (let i = out.length - 1; i >= 0 && !(out[i].ts < l.ts - RESTART_WINDOW); i--) if (out[i].cut) out[i].noise = true;
@@ -222,11 +242,11 @@ function syncControls() {
   fitBox();
 }
 
-// A JSON line laid out over several lines, for an opened line; null for any other line
+// An opened line's box: its JSON laid out, or the whole entry as written
 function pretty(l) {
-  const t = l.text.trimStart();
-  if (!t.startsWith("{")) return null;
-  try { return JSON.stringify(JSON.parse(t), null, 2); } catch (_) { return null; }
+  const t = l.text.trim();
+  if (t.startsWith("{")) try { return { text: JSON.stringify(JSON.parse(t), null, 2), json: true }; } catch (_) {}
+  return { text: t, json: false };
 }
 
 // Each row's line, for a tap on it (rows are rebuilt by paint, so a WeakMap lets go of the old ones)
@@ -234,23 +254,37 @@ const rowLine = new WeakMap();
 
 function node(l) {
   // Noise (Caddy's expected warnings, the tunnel's closed connections) is grey, whatever its level.
-  // An opened line wraps and lays out its JSON, with a copy icon for that one line.
-  const json = l.open ? pretty(l) : null;
-  const el = h("div", { class: `lg-ln ${l.cls}${l.noise ? " quiet" : ""}${l.open ? " open" : ""}` },
+  // An opened line shows all of it in a box under it (JSON laid out), with a copy icon for that one line.
+  const full = l.open ? pretty(l) : null;
+  const el = h("div", { class: `lg-ln ${l.cls}${l.noise ? " quiet" : ""}${l.open ? " open" : ""}${full && !full.json ? " plain" : ""}` },
     h("i", { class: "lg-dot", "aria-hidden": "true" }),
     l.time ? h("time", { class: "lg-time", text: l.time }) : null,
     h("span", { class: "lg-msg" },
       l.mod ? h("span", { class: "lg-mod", text: `[${l.mod}] ` }) : null,
       l.msg,
-      l.extra && !json ? h("span", { class: "lg-extra", text: ` ${l.extra}` }) : null),
-    json ? h("pre", { class: "lg-json", text: json }) : null,
+      l.extra && !full ? h("span", { class: "lg-extra", text: ` ${l.extra}` }) : null),
+    full ? h("pre", { class: "lg-json", text: full.text }) : null,
     l.open ? h("button", { class: "lg-cp", type: "button", title: "Copy this line", "aria-label": "Copy this line" },
       $("#log-copy svg").cloneNode(true)) : null);
   rowLine.set(el, l);
+  l.el = el;
   return el;
 }
 
 let connected = false;
+// The day's older warnings and errors (the same the Overview's card reads), held until the first of the
+// log's last lines says where those begin
+let old = null;
+const stampOf = (raw) => raw.slice(0, raw.indexOf(" "));   // Docker's time, to the nanosecond: sorts as text
+function addOlder(first) {
+  const from = stampOf(first);
+  const add = scan(old.filter((raw) => stampOf(raw) < from), true).filter((l) => !l.noise && l.cls !== "out");
+  old = null;
+  if (!add.length) return;
+  add.forEach((l) => { l.older = true; });
+  lines.unshift(...add);
+  paint();
+}
 
 function paint() {
   const term = $("#log-term"); clear(term);
@@ -260,7 +294,14 @@ function paint() {
   const msg = !lines.length ? (connected ? `Connected. Nothing has been logged yet.${quiet}` : "Waiting for log lines…")
     : "No lines match the current filters.";
   if (!shown.length) term.append(h("div", { class: "term-empty", text: msg }));
-  else term.append(...shown.map(node));
+  else {
+    term.append(...shown.map(node));
+    // The older lines are only the warnings and errors: say so where they end, unless that's all that is picked
+    const last = shown.findLast((l) => l.older);
+    if (last && (!levels.size || levels.has("out") || levels.has("noise"))) {
+      last.el.after(h("div", { class: "lg-gap", text: "Above: older warnings and errors only" }));
+    }
+  }
   snapRows();
   if (follow) term.scrollTop = term.scrollHeight;
   syncJump();   // the button, for the new height
@@ -282,13 +323,14 @@ function setConn(s, text) { const c = $("#log-conn"); c.dataset.s = s; c.textCon
 
 function connect() {
   if (es) { es.close(); es = null; }
-  lines = []; lastStop = -Infinity; connected = false; paint(); syncControls();
+  lines = []; old = null; lastStop = -Infinity; connected = false; paint(); syncControls();
   if (!current) return;
   setConn("retry");
-  es = new EventSource(`/api/logs/${encodeURIComponent(current)}?tail=300`);
+  es = new EventSource(`/api/logs/${encodeURIComponent(current)}?tail=300&older=1`);
   es.onopen = () => {
     // The browser reconnects by itself (the panel restarted, say) and the server sends the last 300 lines
     // again: start from those, not after the ones already shown, or each line appears twice.
+    old = null;
     if (lines.length) { lines = []; lastStop = -Infinity; syncControls(); }
     setConn("live"); connected = true; paint();
   };
@@ -296,8 +338,18 @@ function connect() {
     const m = JSON.parse(ev.data);
     if (m.end) { setConn("", "container stopped"); es.close(); es = null; return; }
     if (m.error) { setConn("retry", m.error); es.close(); es = null; return; }
+    if (m.old) { old = m.old; return; }
+    if (old) addOlder(m.l);
     const l = parse(m.l);
     if (!l.text.trim()) return;        // a blank line (AIOMetadata prints them around its warnings): nothing to show
+    const head = lines[lines.length - 1];
+    if (continues(l, head)) {
+      join(head, l);
+      if (head.el && head.el.isConnected) head.el.replaceWith(node(head));
+      else if (visible(head)) paint();
+      return;
+    }
+    l.end = l.at;
     lines.push(l);
     if (lines.length > MAX) lines.splice(0, lines.length - MAX);
     const term = $("#log-term");

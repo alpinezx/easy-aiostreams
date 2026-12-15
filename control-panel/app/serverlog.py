@@ -18,6 +18,7 @@ reports runs from the last ten minutes, like the watchdog's.
 
 It also keeps the boot times of the last two days, Phone alerts or not: Recent log alerts holds
 back Caddy's and the tunnel's lines around each one (main._job_windows), not only this boot's.
+The containers' starts are kept the same way: Docker only knows each one's last.
 """
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ FRESH = 600          # a first look only reports runs from the last ten minutes
 STALE_RUN = 3600     # a backup still "running" after an hour stopped without saying why
 EVERY = 60
 TRUST = 300          # the file changed this close to its own "alive": written by the panel, not a restore
-BOOTS_FOR = 2 * 86400  # boot times kept this long, for the log alerts' quiet windows (Recent log alerts reads a day)
+BOOTS_FOR = 2 * 86400  # boot times and container starts kept this long, for the log alerts' quiet windows (Recent log alerts reads a day)
 
 
 def host_tz(path: Path = Path("/proc/1/root/etc/localtime")):
@@ -76,7 +77,7 @@ class ServerLog:
         self.path = path          # None: kept in memory only (the demo)
         self.facts = facts        # None: never looks (the demo)
         self.lock = threading.Lock()
-        self.state = {"boot_id": None, "alive": 0, "backup": None, "restart": None, "auto": None, "events": [], "boots": []}
+        self.state = {"boot_id": None, "alive": 0, "backup": None, "restart": None, "auto": None, "events": [], "boots": [], "starts": {}}
         try:
             saved = json.loads(path.read_text()) if path else None
             if isinstance(saved, dict):
@@ -98,6 +99,13 @@ class ServerLog:
         """The server's boots seen in the last BOOTS_FOR, every one the panel ran in (main._job_windows)."""
         with self.lock:
             return [b for b in self.state.get("boots") or [] if isinstance(b, int)]
+
+    def starts(self) -> dict[str, list[int]]:
+        """Each container's starts seen in the last BOOTS_FOR, oldest first (noise.after_resumes)."""
+        with self.lock:
+            saved = self.state.get("starts")
+            return {c: [t for t in ts if isinstance(t, int)] for c, ts in saved.items() if isinstance(ts, list)} \
+                if isinstance(saved, dict) else {}
 
     def add(self, at: int, kind: str, text: str) -> None:
         with self.lock:
@@ -182,6 +190,12 @@ class ServerLog:
                 kept.append(boot_at)
             with self.lock:
                 st["boots"] = kept[-50:]
+        starts = {c: [t for t in ts if t > now - BOOTS_FOR] for c, ts in self.starts().items()}
+        for c, t in (f.get("starts") or {}).items():
+            if int(t) not in starts.setdefault(c, []):
+                starts[c] = [*starts[c], int(t)][-200:]
+        with self.lock:
+            st["starts"] = {c: ts for c, ts in starts.items() if ts}
         if bid:
             st["boot_id"] = bid
         st["alive"] = int(now)

@@ -1040,7 +1040,7 @@ def sse(obj) -> bytes:
 
 
 @app.get("/api/logs/{container}")
-async def logs(container: str, request: Request, tail: int = 200, user: str = Depends(current_user)):
+async def logs(container: str, request: Request, tail: int = 200, older: bool = False, user: str = Depends(current_user)):
     if container not in LOGGABLE:
         raise HTTPException(404, "Unknown container")
     tail = max(0, min(tail, 1000))
@@ -1056,9 +1056,21 @@ async def logs(container: str, request: Request, tail: int = 200, user: str = De
             pass
 
     def worker():
+        # First the day's older warnings and errors, in one go: a busy log's last `tail` lines can be
+        # minutes, and the Overview's card looks further back. The page drops those the tail repeats.
+        if older:
+            try:
+                loop.call_soon_threadsafe(put, {"old": backend.log_problems(container)})
+            except Exception:
+                pass
+        if stop.is_set():
+            return
         try:
             stream = backend.log_stream(container, tail)
             holder["s"] = stream
+            if stop.is_set():          # the page left while it opened: gen had nothing to close yet
+                stream.close()
+                return
             for line in stream:
                 if stop.is_set():
                     break
@@ -1167,7 +1179,11 @@ def _job_windows() -> list[tuple[float, float]]:
 
 
 def _warn_data(loggable) -> tuple[list[dict], dict[str, list[float]]]:
-    return backend.log_warnings(loggable, _job_windows()), backend.resumes()
+    # Docker knows each container's last start; serverlog keeps the ones before it
+    resumes = {k: list(v) for k, v in backend.resumes().items()}
+    for name, times in serverlog.starts().items():
+        resumes.setdefault(name, []).extend(times)
+    return backend.log_warnings(loggable, _job_windows()), resumes
 
 
 @app.get("/api/log-warnings")

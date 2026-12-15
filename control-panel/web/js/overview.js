@@ -1187,7 +1187,7 @@ async function warnPick() {
   const el = h("div", { class: "warn-pick" }, ...boxes.flatMap(([s, input], i) => {
     const row = h("label", { class: "warn-pick-row" }, h("span", { text: s.name }), h("span", { class: "sw" }, input, h("i", { "aria-hidden": "true" })));
     return off(s) && !(i && off(boxes[i - 1][0]))
-      ? [h("div", { class: "warn-pick-note", text: "Off by default. These can be chatty. Some of their warnings are harmless." }), row] : [row];
+      ? [h("div", { class: "warn-pick-note", text: "Off by default. The services below can be noisy when enabled. Expect some harmless warnings and errors." }), row] : [row];
   }));
   const res = await ask({ title: "Show warnings from", body: "Which services' logs this card reads. Every device shows the same.",
     confirmLabel: "Save", options: { el, read: () => ({
