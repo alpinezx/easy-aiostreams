@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 21 December 2026
+
+- **Fixed:** Rough downtimes on Activity and in phone alerts say "hrs" instead of "h". (Panel 1.76.13, [#272](https://github.com/alpinezx/easy-aiostreams/pull/272))
+
 ## 15 December 2026
 
 - **Fixed:** AIOMetadata log alerts show only problems you can act on. (Panel 1.76.12, [#271](https://github.com/alpinezx/easy-aiostreams/pull/271))

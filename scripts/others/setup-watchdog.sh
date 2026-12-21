@@ -1163,12 +1163,12 @@ do_run_check() {
     check_weekly || true
 }
 
-# "7 seconds", "about 4 min", "about 2 h"
+# "7 seconds", "about 4 min", "about 2 hrs"
 rough_duration() {
     local s=$1
     if (( s < 90 )); then echo "$s second$( (( s == 1 )) || echo s)"
     elif (( s < 5400 )); then echo "about $(( (s + 30) / 60 )) min"
-    elif (( s < 172800 )); then echo "about $(( (s + 1800) / 3600 )) h"
+    elif (( s < 172800 )); then echo "about $(( (s + 1800) / 3600 )) hrs"
     else echo "about $(( (s + 43200) / 86400 )) days"
     fi
 }
