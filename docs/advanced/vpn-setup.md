@@ -426,7 +426,7 @@ second.
 | Quad9 | `9.9.9.9`, `149.112.112.112` |
 
 These should match whatever `DNS_UPSTREAM_RESOLVERS` is set to in
-gluetun's config (Cloudflare by default). If `ss` shows a connection to an
+gluetun's config (this script sets Cloudflare and Quad9). If `ss` shows a connection to an
 IP that isn't one of your configured providers, that's worth a second
 look too.
 

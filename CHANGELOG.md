@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 21 December 2026
 
+- **Docs:** The VPN setup page lists both default DNS providers, Cloudflare and Quad9. ([#273](https://github.com/alpinezx/easy-aiostreams/pull/273))
 - **Fixed:** Rough downtimes on Activity and in phone alerts say "hrs" instead of "h". (Panel 1.76.13, [#272](https://github.com/alpinezx/easy-aiostreams/pull/272))
 
 ## 15 December 2026
