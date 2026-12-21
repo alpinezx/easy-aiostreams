@@ -60,7 +60,7 @@ def rough(s: float) -> str:
     if s < 5400:
         return f"about {(s + 30) // 60} min"
     if s < 172800:
-        return f"about {(s + 1800) // 3600} h"
+        return f"about {(s + 1800) // 3600} hrs"
     return f"about {(s + 43200) // 86400} days"
 
 

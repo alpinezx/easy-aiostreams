@@ -193,8 +193,8 @@ def test_automatic_updates_are_logged_even_with_phone_alerts_on(tmp_path):
 
 
 def test_rough():
-    assert [rough(s) for s in (5, 119, 120, 3600, 7200, 3 * 86400)] == \
-        ["under 2 minutes", "under 2 minutes", "about 2 min", "about 60 min", "about 2 h", "about 3 days"]
+    assert [rough(s) for s in (5, 119, 120, 3600, 5400, 7200, 3 * 86400)] == \
+        ["under 2 minutes", "under 2 minutes", "about 2 min", "about 60 min", "about 2 hrs", "about 2 hrs", "about 3 days"]
 
 
 def test_api_lists_removes_and_clears(tmp_path, monkeypatch):
