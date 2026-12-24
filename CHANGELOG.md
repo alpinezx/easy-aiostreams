@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 24 December 2026
+
+- **Fixed:** Memory figures under Services no longer count file cache. (Panel 1.76.14, [#274](https://github.com/alpinezx/easy-aiostreams/pull/274))
+
 ## 21 December 2026
 
 - **Docs:** The VPN setup page lists both default DNS providers, Cloudflare and Quad9. ([#273](https://github.com/alpinezx/easy-aiostreams/pull/273))

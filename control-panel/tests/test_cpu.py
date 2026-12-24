@@ -90,7 +90,8 @@ def test_container_cpu_from_two_one_shot_readings():
         asked.append(kw)
         total, system = next(readings)
         return {"cpu_stats": {"cpu_usage": {"total_usage": total}, "system_cpu_usage": system, "online_cpus": 2},
-                "memory_stats": {"usage": 5_000, "stats": {"inactive_file": 1_000}}}
+                "memory_stats": {"usage": 5_000, "stats": {"inactive_file": 400, "active_file": 600,
+                                                        "file": 1_300, "shmem": 300}}}
     c = SimpleNamespace(name="aiostreams", stats=stats)
     b = object.__new__(stack.Backend)
     b._stats, b._cpuprev, b._netprev = {}, {}, {}
