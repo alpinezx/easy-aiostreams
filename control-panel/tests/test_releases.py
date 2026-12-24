@@ -192,3 +192,15 @@ def test_cloudflared_notes_failing_leaves_the_github_text_and_no_error(monkeypat
     monkeypatch.setattr(releases.requests, "get", _cloudflared_get(notes))
     out = releases.get("cloudflared")
     assert out["error"] is None and out["releases"][0]["body"] == "### SHA256 Checksums: abc"
+
+
+def test_memory_handed_back_after_a_fetch_and_not_for_a_kept_list(monkeypatch):
+    asked = []
+    monkeypatch.setattr(releases, "_cache", {})
+    monkeypatch.setattr(releases, "_loaded", True)
+    monkeypatch.setattr(releases, "CACHE_FILE", None)
+    monkeypatch.setattr(releases, "_fetch", lambda channel: [])
+    monkeypatch.setattr(releases, "_hand_back", lambda: asked.append(1))
+    releases.get("stable")
+    releases.get("stable")
+    assert asked == [1]
