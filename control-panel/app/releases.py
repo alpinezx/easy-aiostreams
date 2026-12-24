@@ -5,6 +5,7 @@ and cloudflared's (2026.11.2). Kept for a few hours: GitHub
 allows 60 unauthenticated requests an hour per IP."""
 from __future__ import annotations
 
+import ctypes
 import json
 import re
 import threading
@@ -79,6 +80,15 @@ def _save() -> None:
         tmp.write_text(json.dumps(good))
         tmp.replace(CACHE_FILE)
     except OSError:
+        pass
+
+
+def _hand_back() -> None:
+    """Reading GitHub's lists takes tens of MB for a moment, which Linux's C library
+    keeps for later unless asked: the panel would hold it until it restarts."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):   # not glibc: the demo on Windows
         pass
 
 
@@ -181,6 +191,7 @@ def get(channel: str = "stable") -> dict:
                 c["at"] = now
                 if err is None:
                     _save()
+            _hand_back()
         with _lock:
             return {"channel": channel, "checked_at": c["at"], "releases": c["releases"] or [], "error": c["error"], "keep": KEEP}
 

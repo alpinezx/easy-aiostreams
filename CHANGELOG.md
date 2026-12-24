@@ -4,6 +4,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 
 ## 24 December 2026
 
+- **Fixed:** The panel no longer holds on to extra memory after checking for new versions. (Panel 1.76.15, [#275](https://github.com/alpinezx/easy-aiostreams/pull/275))
 - **Fixed:** Memory figures under Services no longer count file cache. (Panel 1.76.14, [#274](https://github.com/alpinezx/easy-aiostreams/pull/274))
 - **Fixed:** Free up space no longer reports space freed when it removed nothing. (Panel 1.76.14, [#274](https://github.com/alpinezx/easy-aiostreams/pull/274))
 
