@@ -66,26 +66,42 @@ bytes() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || echo "$1 bytes"; }
 # 100 MB. Other tagged images, like gluetun's while the VPN is off, are kept
 # for when they're wanted again.
 do_free_space() {
-    local before after img
+    local before after img out removed=0
     before=$(df -B1 --output=avail "$INSTALL_DIR" | tail -n 1)
     # One summary line per step: Docker's own output lists every layer and build record
     info "Removing old images nothing uses"
-    docker image prune -f | tail -n 1
+    local pruned
+    pruned=$(docker image prune -f)
+    # An image can be removed and still be counted as 0B, so its own lines count too
+    if [[ "$pruned" =~ (deleted|untagged): ]]; then removed=1; fi
+    out=$(tail -n 1 <<< "$pruned")
+    echo "$out"
     for img in $(docker images viren070/aiostreams --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>'); do
-        if [[ -z "$(docker ps -aq --filter "ancestor=$img")" ]] && docker rmi "$img" >/dev/null; then echo "Removed $img"; fi
+        if [[ -z "$(docker ps -aq --filter "ancestor=$img")" ]] && docker rmi "$img" >/dev/null; then echo "Removed $img"; removed=1; fi
     done
     info "Removing build leftovers"
-    docker builder prune -f | tail -n 1
+    out+=$'\n'$(docker builder prune -f | tail -n 1)
+    echo "${out##*$'\n'}"
     if command -v journalctl >/dev/null 2>&1; then
         info "Trimming the system logs to the newest 100 MB"
-        journalctl --vacuum-size=100M 2>&1 | tail -n 1
+        # One "freed" line for each journal folder, and only the last is shown
+        local logs
+        logs=$(journalctl --vacuum-size=100M 2>&1) || { echo "$logs"; return 1; }
+        tail -n 1 <<< "$logs"
+        out+=$'\n'$logs
     fi
     after=$(df -B1 --output=avail "$INSTALL_DIR" | tail -n 1)
     echo ""
-    if (( after > before )); then
+    # The disk also changes on its own while this runs, so it only counts when
+    # a step says it removed something
+    if [[ "$out" =~ (space:|Total:|freed)[[:space:]]+[1-9] ]]; then removed=1; fi
+    if (( ! removed )); then
+        echo "Done. There was nothing worth freeing."
+    elif (( after - before >= 1048576 )); then
         echo "Done. Freed about $(( (after - before) / 1048576 )) MB."
     else
-        echo "Done. There was nothing worth freeing."
+        # Something went, but other writes or its small size hide it in the total
+        echo "Done."
     fi
 }
 

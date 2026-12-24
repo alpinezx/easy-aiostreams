@@ -117,7 +117,7 @@ _STATIC: dict[str, Action] = {a.id: a for a in [
            confirm="AIOStreams switches to a direct connection, so its traffic leaves from "
                    "this server's own IP from now on. Streams pause for a few seconds, and this page reconnects by itself."),
     # The Maintenance page. The two that can restart Docker run outside the panel.
-    Action("maint.space", "Free up space", "Freeing up space", "Space freed", AIO,
+    Action("maint.space", "Free up space", "Freeing up space", "Cleanup finished", AIO,
            args=("free-space",), timeout=900, needs=(AIO,),
            confirm="Removes old images nothing uses, build leftovers from panel rebuilds, and system logs beyond "
                    "the newest 100 MB. Nothing running, none of your settings and none of your backups are touched."),

@@ -596,7 +596,10 @@ class Backend:
             prev = self._cpuprev.get(c.name)
             self._cpuprev[c.name] = (total, system)
             ms = s.get("memory_stats", {})
-            used = ms.get("usage", 0) - ms.get("stats", {}).get("inactive_file", ms.get("stats", {}).get("cache", 0))
+            # Without file cache, which the server takes back when it needs it. Shared memory
+            # can't be dropped that way and isn't counted in these two, so it stays in.
+            st = ms.get("stats", {})
+            used = ms.get("usage", 0) - st.get("active_file", 0) - st.get("inactive_file", 0)
             row = {"mem": max(used, 0)}
             # A restarted container's counter starts again from 0: no figure until the next reading
             if prev and system > prev[1] and total >= prev[0]:
