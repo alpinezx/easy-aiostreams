@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app import releases
@@ -8,8 +11,8 @@ class FakeResp:
         self._data, self.status_code, self.headers = data, status, {"link": link}
         self.ok = status < 400
 
-    def json(self):
-        return self._data
+    def json(self, **kw):
+        return json.loads(json.dumps(self._data), **kw)   # as requests does: options go to json.loads
 
 
 def rel(tag, draft=False):
@@ -204,3 +207,30 @@ def test_memory_handed_back_after_a_fetch_and_not_for_a_kept_list(monkeypatch):
     releases.get("stable")
     releases.get("stable")
     assert asked == [1]
+
+
+def test_only_the_used_parts_of_a_release_are_kept_while_reading():
+    full = {**rel("v2.35.9"), "body": "notes", "author": {"login": "x", "html_url": "https://github.com/x"},
+            "assets": [{"name": "a.zip", "uploader": {"login": "x"}}] * 3}
+    got = json.loads(json.dumps([full]), object_hook=releases._slim)
+    assert got == [{k: full[k] for k in releases.FIELDS}]
+
+
+def test_a_fetch_reads_with_slim_and_skips_an_entry_without_a_tag(monkeypatch):
+    hooks = []
+
+    class Resp(FakeResp):
+        def json(self, **kw):
+            hooks.append(kw.get("object_hook"))
+            return super().json(**kw)
+    monkeypatch.setattr(releases.requests, "get", lambda *a, **k: Resp([{"id": 1}, rel("v2.35.9")]))
+    out = releases.get()
+    assert [r["tag"] for r in out["releases"]] == ["v2.35.9"] and out["error"] is None
+    assert hooks == [releases._slim]
+
+
+def test_the_image_limits_the_memory_kept_after_use():
+    """Without these the panel grew by up to 200 MB over a few days of release checks."""
+    docker = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+    for setting in ("MALLOC_ARENA_MAX=2", "MALLOC_MMAP_THRESHOLD_=131072", "MALLOC_TRIM_THRESHOLD_=131072"):
+        assert setting in docker
