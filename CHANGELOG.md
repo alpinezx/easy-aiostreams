@@ -2,6 +2,10 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 25 December 2026
+
+- **Fixed:** The panel's memory no longer climbs as it checks for new versions, which matters most on small servers. (Panel 1.76.16, [#276](https://github.com/alpinezx/easy-aiostreams/pull/276))
+
 ## 24 December 2026
 
 - **Fixed:** The panel no longer holds on to extra memory after checking for new versions. (Panel 1.76.15, [#275](https://github.com/alpinezx/easy-aiostreams/pull/275))

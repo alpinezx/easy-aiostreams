@@ -84,12 +84,22 @@ def _save() -> None:
 
 
 def _hand_back() -> None:
-    """Reading GitHub's lists takes tens of MB for a moment, which Linux's C library
-    keeps for later unless asked: the panel would hold it until it restarts."""
+    """Downloading GitHub's lists takes tens of MB for a moment. The Dockerfile's MALLOC_ settings
+    get most of it back; this gets the pieces left in between, which they don't."""
     try:
         ctypes.CDLL("libc.so.6").malloc_trim(0)
     except (OSError, AttributeError):   # not glibc: the demo on Windows
         pass
+
+
+# What the panel uses of a release. GitHub sends far more (every download file, with its uploader).
+FIELDS = ("tag_name", "draft", "published_at", "html_url", "body")
+
+
+def _slim(obj: dict) -> dict | None:
+    """Drops the rest while the answer is being read, so a list of 100 releases never sits in memory
+    whole."""
+    return {k: obj.get(k) for k in FIELDS} if "tag_name" in obj else None
 
 
 class CheckFailed(Exception):
@@ -112,7 +122,7 @@ def _fetch(channel: str) -> list[dict]:
             raise CheckFailed("GitHub's rate limit was reached. Try again in a while.")
         if not r.ok:
             raise CheckFailed(f"GitHub answered {r.status_code}.")
-        for rel in r.json():
+        for rel in filter(None, r.json(object_hook=_slim)):   # None: an entry without a tag
             tag = str(rel.get("tag_name") or "")
             if rel.get("draft") or not wanted.match(tag):
                 continue
