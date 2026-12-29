@@ -222,6 +222,8 @@ function phoneStats(w, chk, passed, warns) {
 }
 
 function render(w) {
+  // A fresh reading: the Overview's card takes its days too (not when only the layout is drawn again)
+  if (w !== lastW && w.configured) window.dispatchEvent(new CustomEvent("wd-tally", { detail: w.tally || [] }));
   lastW = w;
   const box = $("#alerts-root");
   homeActs();

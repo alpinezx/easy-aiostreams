@@ -928,12 +928,20 @@ Mem ${fmtBytes(s.mem)}` : "") : "");
 }
 
 // The Phone alerts card's 14-day strip comes from the watchdog's own page data,
-// fetched at most once a minute (the status poll runs every few seconds).
+// fetched at most once a minute (the status poll runs every few seconds). The Phone alerts page
+// passes on what it reads ("wd-tally"), so a Reset there shows here at once.
 let wdDays = null, wdDaysAt = 0, wdDaysLoading = false;
+window.addEventListener("wd-tally", (e) => { wdDays = e.detail; wdDaysAt = Date.now(); });
 async function loadWdDays() {
   if (wdDaysLoading || Date.now() - wdDaysAt < 60000) return;
   wdDaysLoading = true;
-  try { wdDays = (await api("/api/watchdog")).tally || []; wdDaysAt = Date.now(); if (lastSt) side(lastSt); }
+  const was = wdDaysAt;
+  try {
+    const got = (await api("/api/watchdog")).tally || [];
+    if (wdDaysAt !== was) return;   // the Phone alerts page passed on newer ones meanwhile
+    wdDays = got; wdDaysAt = Date.now();
+    if (lastSt) side(lastSt);
+  }
   catch (_) { wdDaysAt = Date.now(); }
   finally { wdDaysLoading = false; }
 }
@@ -1134,7 +1142,7 @@ function side(st) {
     if (a && a.available) btns.append(h("button", { class: `btn small ${cls}`, type: "button", text: a.label, disabled: !!st.busy, onclick: () => runAction(a) }));
   }
   // The buttons share the 14-day strip's row, at its right, rather than a row of their own
-  if (wdDays && wdDays.length) {
+  if (wdDays) {   // none yet (just reset): empty squares, as on the Phone alerts page
     wd.append(h("div", { class: "wd-mini" },
       h("div", { class: "wd-mini-main" }, h("div", { class: "vpn-label", text: "Last 14 days" }), days(wdDays, nowOk || settling),
         h("div", { class: "dim wd-today", text: todayLine(wdDays, nowOk || settling) })), btns));
