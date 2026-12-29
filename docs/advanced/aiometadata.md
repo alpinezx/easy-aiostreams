@@ -41,6 +41,14 @@ sudo docker exec aiometadata_redis redis-cli info stats | grep evicted_keys
 
 To go back to 512 MB, use `set-redis-limit default` (or `d` in the menu). A value in the file the script can't read is ignored, with a message. A backup keeps the file, so a restore keeps the limit.
 
+## Using it in AIOStreams
+
+Give AIOStreams AIOMetadata's public address (`https://meta.yourdomain.com/...`), even though both run on the same server. The request goes through Caddy like any other visitor's, so it works with or without the VPN or a Cloudflare Tunnel.
+
+The internal address (`http://aiometadata:3232`) doesn't work from AIOStreams. Container names only resolve between containers on the same Docker network, and AIOStreams isn't on `aios_shared` by default. [MediaFlow Proxy](./mediaflow-proxy.md#networking-why-aiostreams-needs-to-be-on-aios_shared) puts it there while it's set up, so an internal address can work for a while and then stop once MediaFlow is removed. The same goes for AIOManager (`http://aiomanager:1610`).
+
+If you need the internal address for your setup, [open an issue](https://github.com/alpinezx/easy-aiostreams/issues) saying what you're trying to do, and I'll look into it.
+
 ## How it's kept private
 
 The script sets two things AIOMetadata leaves open by default:

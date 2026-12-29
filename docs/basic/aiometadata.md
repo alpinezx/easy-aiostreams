@@ -44,6 +44,14 @@ Choose **2) Start**. It asks for the subdomain from step 1 (and checks it points
 
 ---
 
+## Using it in AIOStreams
+
+Adding AIOMetadata to AIOStreams? Use its public address, the one starting `https://meta.yourdomain.com`, even though both are on the same server. Internal addresses such as `http://aiometadata:3232` don't work from AIOStreams.
+
+If you need the internal address for your setup, [open an issue](https://github.com/alpinezx/easy-aiostreams/issues) and I'll look into it.
+
+---
+
 ## Everyday use
 
 Run the script again any time for a menu:
