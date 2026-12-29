@@ -63,6 +63,9 @@ A quick-reference list pulled from the advanced guides' own troubleshooting sect
 14. **`sudo docker compose logs gluetun` shows a `WARN` about a TLS/DoT connection reset to `149.112.112.112:853` or `1.1.1.1:853` during startup**, something like `read tcp ...: read: connection reset by peer`. Looks alarming, isn't, same idea as item 4 above. Gluetun's configured with two independent DoT resolvers (Cloudflare and Quad9) specifically so one hiccuping doesn't matter, and this warning is just that: one of the two dropping a single query while the setup carries on. Only worth investigating if the lines right after it never reach `[dns] ready`, or if **Status**/**Turn VPN ON** never actually confirms `DNS: encrypted`, that's the one thing that can't be faked here.
     → [VPN Setup: Confirming DNS is actually encrypted](./advanced/vpn-setup.md#confirming-dns-is-actually-encrypted-not-just-the-tunnel)
 
+15. **AIOStreams can't reach AIOMetadata at an internal address like `http://aiometadata:3232`.** That's expected, even with both on the same server. Use AIOMetadata's public address (`https://meta.yourdomain.com/...`) instead.
+    → [AIOMetadata: Using it in AIOStreams](./advanced/aiometadata.md#using-it-in-aiostreams)
+
 For bugs in the script itself: [open an issue](https://github.com/alpinezx/easy-aiostreams/issues).
 
 [← Back to main README](../README.md)

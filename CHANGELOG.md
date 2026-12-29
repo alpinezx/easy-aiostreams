@@ -5,6 +5,7 @@ Notable changes to easy-aiostreams, newest first. Control panel versions are in 
 ## 29 December 2026
 
 - **Fixed:** Resetting the 14-day stats on Phone alerts now shows on the Overview straight away. (Panel 1.76.17, [#277](https://github.com/alpinezx/easy-aiostreams/pull/277))
+- **Docs:** Use AIOMetadata's public address in AIOStreams, not an internal one like `http://aiometadata:3232`. ([#278](https://github.com/alpinezx/easy-aiostreams/pull/278))
 
 ## 25 December 2026
 
