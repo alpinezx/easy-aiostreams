@@ -828,7 +828,7 @@ class Backend:
         names = {key: title for key, _, title, _, _ in SERVICES}
         routed = self._routed()
         out["routes"] = [{"key": k, "name": names[k], "on": k in routed} for k in ROUTABLE if self.addon_set_up(k)]
-        out["version"] = self._gluetun_version()
+        out["version"] = self.gluetun_version()
         if mode != "on":
             return out
         now = time.time()
@@ -899,7 +899,7 @@ class Backend:
 
     # gluetun's release ("3.41.3"), from the running container's image, or with the VPN
     # off from the image Turn VPN on would use. None when neither says.
-    def _gluetun_version(self) -> str | None:
+    def gluetun_version(self) -> str | None:
         labels = None
         try:
             labels = self.client.containers.get("gluetun").attrs.get("Config", {}).get("Labels")

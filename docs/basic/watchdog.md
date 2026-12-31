@@ -54,7 +54,7 @@ If nothing shows up within a few seconds, don't move on yet. See the [advanced g
 - **⚠️ Disk nearly full** at 90%, and **⚠️ Certificate not renewing** if Caddy hasn't renewed one with 10 days left, for your main domain or any add-on's subdomain (it says which). Each sends a quiet all-clear once it's fine again.
 - **Silence when you stop something on purpose** from its own menu (Stop AIOStreams in `setup-aiostreams.sh` or the control panel, Stop in `setup-mediaflow.sh`, `setup-aiometadata.sh` or `setup-aiomanager.sh`), or turn the VPN off. Only unexpected stops alert.
 
-With the [control panel](./control-panel.md), each alert has an **Open panel** button that opens its **Phone alerts** page.
+With the [control panel](./control-panel.md), each alert has an **Open panel** button.
 
 Six more you can switch on, from the script's **Extra alerts** menu or the control panel's Phone alerts page (all off to start with):
 - **When a new AIOStreams release is out**: one alert per stable release, with how to update. On nightly, one per nightly build; those come out daily or more, so it can be chatty.

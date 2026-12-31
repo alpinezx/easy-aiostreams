@@ -1548,10 +1548,16 @@ async def run_action(action_id: str, request: Request, user: str = Depends(curre
     if st is not None and action.id != "stack.restore" and not next((a["available"] for a in st if a["id"] == action.id), False):
         raise HTTPException(400, "That action isn't set up on this server.")
     after = None
-    if action.id == "stack.update" and (params or {}).get("backup", True):
+    if "--backup" in action.args:
         status_now = _status_cache[1] if _status_cache else await asyncio.to_thread(backend.status)
         before = {b["name"] for b in await asyncio.to_thread(backend.backups)}
-        note = update_note(status_now, params or {})
+        if action.id == "stack.update":
+            note = update_note(status_now, params or {})
+        elif action.id == "vpn.update":
+            note = updating_note("gluetun", await asyncio.to_thread(backend.gluetun_version))
+        else:
+            key = action.id.split(".")[0]
+            note = updating_note(UPDATE_NAMES[key], (status_now.get(key) or {}).get("version"))
         after = lambda: label_new_backups(before, note)
     job = jobs.start(action, params, after)
     return jobs.summary(job)
@@ -1562,15 +1568,25 @@ def _build_label(st: dict) -> str | None:
     return f"nightly {tag[:-8]}" if tag and tag.endswith("-nightly") else tag
 
 
+# The add-ons whose Update can back up first, as their backup's note names them
+UPDATE_NAMES = {"aiometadata": "AIOMetadata", "aiomanager": "AIOManager", "mediaflow": "MediaFlow"}
+
+
+def updating_note(name: str, version: str | None) -> str:
+    """The note on the backup an add-on's or gluetun's Update makes first."""
+    return f"Before updating {name} from v{version}" if version else f"Before updating {name}"
+
+
 def update_note(st: dict, params: dict) -> str:
-    """What the backup an Update makes first was taken before, for its note."""
+    """The same for AIOStreams, whose Update can switch builds too. actions.js looks for the
+    switch to nightly by this wording."""
     label = _build_label(st)
     was = f" (was {label})" if label else ""
     now_ch = "nightly" if st.get("channel") == "nightly" else "stable"
     target = params.get("channel")
     if target and target != st.get("channel"):
-        return f"Before switching {now_ch} → {'nightly' if target == 'nightly' else 'stable'}{was}"
-    return f"Before updating from {label}" if label else "Before updating"
+        return f"Before switching AIOStreams from {now_ch} to {'nightly' if target == 'nightly' else 'stable'}{was}"
+    return f"Before updating AIOStreams from {label}" if label else "Before updating AIOStreams"
 
 
 def label_new_backups(before: set, note: str) -> None:
