@@ -79,7 +79,7 @@ Each alert has a title, an icon and a priority, so your phone can treat them dif
 
 In the ntfy app's default settings, urgent, high and normal alerts make a sound and low ones arrive silently. To change that on your phone, give each priority its own sound: on Android, Settings, Apps, ntfy, Notifications lists a category per priority.
 
-With the [control panel](./control-panel.md) installed, each alert has an **Open panel** button that opens the page it's about: Activity for a restart, Overview for the site going down or back up and for the AIOStreams and add-on releases, Maintenance for disk space, security updates and the Caddy and cloudflared releases, Scripts for script updates, Backup & Restore for backups, Phone alerts for the rest. Tapping the alert itself just opens it in ntfy.
+With the [control panel](./control-panel.md) installed, each alert has an **Open panel** button that opens it on the Overview. Tapping the alert itself just opens it in ntfy.
 
 ## When it stays quiet on purpose
 

@@ -157,8 +157,8 @@ fail() {
     FAIL_TITLE=$1 FAIL_REASON=$2 FAIL_FIX=$3
 }
 
-# The alert's second line, what to do. With the control panel its Open panel
-# button goes to the right page, so a few words do; without it, the command.
+# The alert's second line, what to do. With the control panel (its Open
+# panel button) a few words do; without it, the command.
 # Restarting may not be the whole fix (something made it stop), so it always
 # points at the logs too.
 # fix_restart <container whose logs say why>
@@ -432,7 +432,7 @@ tally_check() {
 # one goes wrong and one when it's fine again, kept in <name>-state.
 # Args: name, now (bad|ok), then for each way: title, message, event text.
 flag_change() {
-    local f="$STATE_DIR/$1-state" was title msg event prio tags page=alerts
+    local f="$STATE_DIR/$1-state" was title msg event prio tags
     was=$(cat "$f" 2>/dev/null || echo ok)
     [[ "$was" == "$2" ]] && return 0
     echo "$2" > "$f"
@@ -441,9 +441,7 @@ flag_change() {
     fi
     local what=alert sent="Alert sent."
     [[ "$2" == ok ]] && what=all-clear sent="All-clear sent."
-    # Disk space: Maintenance, where Free up space is
-    [[ "$1" == disk ]] && page=maint
-    if send_ntfy "$msg" "$title" "$prio" "$tags" "$page"; then
+    if send_ntfy "$msg" "$title" "$prio" "$tags"; then
         log_event "$1" "$event $sent"
     else
         log_event "$1" "$event The $what couldn't be sent (ntfy.sh unreachable)."
@@ -452,7 +450,7 @@ flag_change() {
 }
 
 check_disk() {
-    local pct avail free was now
+    local pct avail free was now how="See what's using it: sudo docker system df"
     read -r pct avail < <(df -P -B1 "$INSTALL_DIR" 2>/dev/null | awk 'NR == 2 {sub("%", "", $5); print $5, $4}') || return 0
     [[ "$pct" =~ ^[0-9]+$ && "$avail" =~ ^[0-9]+$ ]] || return 0
     free=$(numfmt --to=iec --suffix=B "$avail" 2>/dev/null || echo "$avail bytes")
@@ -461,9 +459,10 @@ check_disk() {
     elif (( pct < DISK_CLEAR_PCT )); then now=ok
     else now=$was
     fi
+    [[ -n "$(panel_domain)" ]] && how="Free up space on the Maintenance page."
     flag_change disk "$now" \
         "Disk nearly full" \
-        "The server's disk is ${pct}% full (${free} free)."$'\n'"See what's using it: sudo docker system df" \
+        "The server's disk is ${pct}% full (${free} free)."$'\n'"$how" \
         "Disk ${pct}% full, ${free} free." \
         "Disk space is fine again" \
         "${pct}% used, ${free} free." \
@@ -542,12 +541,12 @@ check_cert() {
 }
 
 # The control panel's address, if it's installed, for the alert's
-# "Open panel" button (to the page each alert names, Phone alerts by default).
+# "Open panel" button.
 panel_domain() {
     awk 'NF && $1 !~ /^#/ && $2 == "{" {print $1; exit}' "$INSTALL_DIR/caddy.d/60-ui.caddy" 2>/dev/null || true
 }
 
-# send_ntfy <message> [title] [priority 1-5] [tags] [panel page, default alerts]
+# send_ntfy <message> [title] [priority 1-5] [tags]
 # The tags are ntfy's emoji names, shown before the title. Priority 5 makes
 # the phone sound even on silent-ish settings, 2 arrives quietly.
 # Saves one setting in the options file (the panel writes the same lines)
@@ -629,7 +628,7 @@ check_updates() {
     [[ "$(cat "$STATE_DIR/update-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/update-notified"
     if send_ntfy "$what; this server runs $running.$(update_how setup-aiostreams.sh 5)" \
-        "AIOStreams update" 3 package overview; then
+        "AIOStreams update" 3 package; then
         log_event update "$what (this server runs $running). Alert sent."
     else
         log_event update "$what (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -661,7 +660,7 @@ check_metadata_updates() {
     echo "$latest" > "$STATE_DIR/metadata-notified"
     date +%F > "$STATE_DIR/metadata-notified-day"
     if send_ntfy "AIOMetadata $latest is out; this server runs $running.$(update_how setup-aiometadata.sh 7)" \
-        "AIOMetadata update" 3 package overview; then
+        "AIOMetadata update" 3 package; then
         log_event update "AIOMetadata $latest is out (this server runs $running). Alert sent."
     else
         log_event update "AIOMetadata $latest is out (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -691,7 +690,7 @@ check_manager_updates() {
     [[ "$(cat "$STATE_DIR/manager-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/manager-notified"
     if send_ntfy "AIOManager $latest is out; this server runs $running.$(update_how setup-aiomanager.sh 7)" \
-        "AIOManager update" 3 package overview; then
+        "AIOManager update" 3 package; then
         log_event update "AIOManager $latest is out (this server runs $running). Alert sent."
     else
         log_event update "AIOManager $latest is out (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -719,7 +718,7 @@ check_mediaflow_updates() {
     [[ "$(cat "$STATE_DIR/mediaflow-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/mediaflow-notified"
     if send_ntfy "MediaFlow $latest is out; this server runs $running.$(update_how setup-mediaflow.sh 10)" \
-        "MediaFlow update" 3 package overview; then
+        "MediaFlow update" 3 package; then
         log_event update "MediaFlow Proxy $latest is out (this server runs $running). Alert sent."
     else
         log_event update "MediaFlow Proxy $latest is out (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -750,8 +749,8 @@ settled_release() {
         } | sort -V | tail -n 1 || true
 }
 
-# update_how <script> <option>: nothing with the control panel (Open panel goes
-# to the Update button), or a second line with the command without it
+# update_how <script> <option>: nothing with the control panel (Open panel
+# shows the Overview, where the Update buttons are), or a second line with the command without it
 update_how() {
     [[ -n "$(panel_domain)" ]] || printf '\nUpdate: sudo bash %s, option %s.' "$1" "$2"
 }
@@ -764,12 +763,14 @@ alert_proxy_release() {
     [[ "$(printf '%s\n%s\n' "$running" "$latest" | sort -V | tail -n 1)" == "$latest" ]] || return 0
     [[ "$(cat "$STATE_DIR/$opt-notified" 2>/dev/null)" == "$latest" ]] && return 0
     echo "$latest" > "$STATE_DIR/$opt-notified"
-    [[ -n "$(panel_domain)" ]] || how=$'\n'"Update: $5."
+    if [[ -n "$(panel_domain)" ]]; then how=$'\n'"Update it on the Maintenance page."
+    else how=$'\n'"Update: $5."
+    fi
     # Monthly automatic updates will get to it on their own
     grep -qx 'mode=monthly' "$INSTALL_DIR/auto-updates" 2>/dev/null \
         && how=$'\n'"Automatic updates will install it on the first Wednesday of the month."
     if send_ntfy "$name $latest is out; this server runs $running.$how" \
-        "$name update" 3 package maint; then
+        "$name update" 3 package; then
         log_event update "$name $latest is out (this server runs $running). Alert sent."
     else
         log_event update "$name $latest is out (this server runs $running). The alert couldn't be sent (ntfy.sh unreachable)."
@@ -862,7 +863,7 @@ check_scripts() {
     msg+="."
     how=""
     [[ -n "$(panel_domain)" ]] || how=$'\n'"Download $( (( n == 1 )) && echo it || echo them) again with the command in $( (( n == 1 )) && echo its || echo their) guide."
-    if send_ntfy "$msg$how" "Script updates" 2 page_facing_up scripts; then
+    if send_ntfy "$msg$how" "Script updates" 2 page_facing_up; then
         log_event scripts "$msg Alert sent."
     else
         log_event scripts "$msg The alert couldn't be sent (ntfy.sh unreachable)."
@@ -896,7 +897,7 @@ check_backup() {
         ok)
             if ! option_on backups; then
                 log_event backup "Scheduled backup made: $text"
-            elif send_ntfy "$body" "Backup made" 2 floppy_disk backups; then
+            elif send_ntfy "$body" "Backup made" 2 floppy_disk; then
                 log_event backup "Scheduled backup made: $text Alert sent."
             else
                 log_event backup "Scheduled backup made: $text The alert couldn't be sent (ntfy.sh unreachable)."
@@ -906,7 +907,7 @@ check_backup() {
         skipped) title="Scheduled backup skipped" ;;
         *) title="Scheduled backup failed" ;;
     esac
-    if send_ntfy "$body" "B${title#Scheduled b}" 4 warning backups; then
+    if send_ntfy "$body" "B${title#Scheduled b}" 4 warning; then
         log_event backup "$title: $text Alert sent."
     else
         log_event backup "$title: $text The alert couldn't be sent (ntfy.sh unreachable)."
@@ -988,7 +989,7 @@ check_security() {
     # The package names only in the Activity log; the alert stays short
     pkgs=" ($(IFS=,; j="${names[*]}"; echo "${j//,/, }")$( (( count > 3 )) && echo ", ..."))."
     if send_ntfy "$what."$'\n'"$how" \
-        "Security updates waiting" 4 lock maint; then
+        "Security updates waiting" 4 lock; then
         log_event security "$what$pkgs Alert sent."
     else
         log_event security "$what$pkgs The alert couldn't be sent (ntfy.sh unreachable)."
@@ -1092,14 +1093,14 @@ check_weekly() {
 }
 
 send_ntfy() {
-    local msg="$1" title="${2:-AIOStreams}" prio="${3:-3}" tags="${4:-}" page="${5:-alerts}" topic panel
+    local msg="$1" title="${2:-AIOStreams}" prio="${3:-3}" tags="${4:-}" topic panel
     topic=$(grep -oP 'NTFY_TOPIC=\K.*' "$CONFIG_FILE" 2>/dev/null || true)
     [[ -n "$topic" ]] || { warn "No ntfy topic configured, run Reconfigure first."; return 1; }
     local args=(-fsS -m 15 -H "Title: $title" -H "Priority: $prio")
     [[ -n "$tags" ]] && args+=(-H "Tags: $tags")
     panel=$(panel_domain)
     # A button under the alert rather than a tap action, so tapping the alert just opens it in ntfy
-    [[ -n "$panel" ]] && args+=(-H "Actions: view, Open panel, https://$panel/#$page")
+    [[ -n "$panel" ]] && args+=(-H "Actions: view, Open panel, https://$panel/")
     # The address goes in through curl's config on stdin: the topic is a password,
     # and a command line shows in the process list
     printf 'url = "https://ntfy.sh/%s"
@@ -1124,7 +1125,7 @@ do_run_check() {
         tally_check ok
         echo 0 > "$FAILCOUNT_FILE"
         if [[ "$alert_state" == "down" ]]; then
-            if send_ntfy "All checks are passing again." "All clear" 3 white_check_mark overview; then
+            if send_ntfy "All checks are passing again." "All clear" 3 white_check_mark; then
                 log_event recovered "All checks passing again. All-clear sent."
             else
                 log_event recovered "All checks passing again. The all-clear couldn't be sent (ntfy.sh unreachable)."
@@ -1140,7 +1141,7 @@ do_run_check() {
         echo "$fails" > "$FAILCOUNT_FILE"
         [[ "$fails" -eq 1 && "$alert_state" == "up" ]] && log_event fail "$FAIL_REASON"
         if [[ "$fails" -ge "$FAIL_THRESHOLD" && "$alert_state" == "up" ]]; then
-            if send_ntfy "$FAIL_REASON"$'\n'"$FAIL_FIX" "$FAIL_TITLE" 5 rotating_light overview; then
+            if send_ntfy "$FAIL_REASON"$'\n'"$FAIL_FIX" "$FAIL_TITLE" 5 rotating_light; then
                 log_event alert "Still failing on the next check. Alert sent."
             else
                 log_event alert "Still failing on the next check. The alert couldn't be sent (ntfy.sh unreachable)."
@@ -1222,7 +1223,7 @@ do_boot() {
     fi
     # A few tries: the network can take a moment after boot
     for _ in 1 2 3 4 5 6; do
-        if send_ntfy "$body" "Server restarted" "$prio" arrows_counterclockwise activity; then sent=1; break; fi
+        if send_ntfy "$body" "Server restarted" "$prio" arrows_counterclockwise; then sent=1; break; fi
         sleep 10
     done
     if (( sent )); then

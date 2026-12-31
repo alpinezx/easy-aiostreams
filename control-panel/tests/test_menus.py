@@ -87,6 +87,11 @@ def test_exit_is_last_in_every_menu():
     assert menu("setup-vpn-gluetun.sh")["7"] == "Uninstall VPN layer"
 
 
+def test_alerts_open_the_panel_itself_not_one_of_its_pages():
+    wd = script_path("setup-watchdog.sh").read_text(encoding="utf-8")
+    assert 'Actions: view, Open panel, https://$panel/")' in wd and "$panel/#" not in wd
+
+
 def test_the_panel_runs_named_commands_the_scripts_know():
     aio = script_path("setup-aiostreams.sh").read_text(encoding="utf-8")
     assert re.search(r"^\s*stop\|start\|restart\|update\)", aio, re.M)

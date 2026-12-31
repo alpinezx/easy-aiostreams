@@ -91,12 +91,13 @@ export async function runAction(act, params, lead) {
     let wantNotes = false;
     const notes = whatsNewLine(() => { wantNotes = true; $("#dialog .btns .btn:not(.primary)").click(); });
     // Nightly can migrate AIOStreams' database past what stable understands, and stable then won't start.
-    // The way back is the backup taken before the switch to nightly, which Update notes as such.
+    // The way back is the backup taken before the switch to nightly, which Update notes as such
+    // (before panel 1.76.18 as "stable → nightly").
     let wayBack = null;
     if (onNightly) {
       try {
         const list = await api("/api/backups");
-        wayBack = list.filter((b) => (b.note || "").startsWith("Before switching stable → nightly"))
+        wayBack = list.filter((b) => /^Before switching (AIOStreams from stable to|stable →) nightly/.test(b.note || ""))
           .sort((a, b) => b.mtime - a.mtime)[0] || null;
       } catch (_) {}
     }

@@ -2,6 +2,11 @@
 
 Notable changes to easy-aiostreams, newest first. Control panel versions are in brackets. Each entry links to its pull request for the full detail.
 
+## 31 December 2026
+
+- Backups made before an update now say which app it was for, add-ons and gluetun included. (Panel 1.76.18, [#279](https://github.com/alpinezx/easy-aiostreams/pull/279))
+- The Open panel button on phone alerts now always opens the Overview. Update the watchdog script to get it. ([#279](https://github.com/alpinezx/easy-aiostreams/pull/279))
+
 ## 29 December 2026
 
 - **Fixed:** Resetting the 14-day stats on Phone alerts now shows on the Overview straight away. (Panel 1.76.17, [#277](https://github.com/alpinezx/easy-aiostreams/pull/277))

@@ -203,6 +203,9 @@ class DemoBackend:
         self._ctr = [now, self._ctr[1] + rx, self._ctr[2] + int(rx * 0.015 + 70 * (now - self._ctr[0]))]
         return self._ctr[1], self._ctr[2]
 
+    def gluetun_version(self) -> str:
+        return "3.41.2"
+
     def vpn_info(self, fresh: bool = False) -> dict:
         out = {"mode": self.vpn, "endpoint_host": None, "endpoint_ip": None, "endpoint_port": None,
                "connected": None, "exit_ip": None, "city": None, "region": None, "country": None, "org": None,
@@ -210,7 +213,7 @@ class DemoBackend:
         if self.vpn == "none":
             return out
         names = {"mediaflow": "MediaFlow"}
-        out["version"] = "3.41.2"
+        out["version"] = self.gluetun_version()
         out["routes"] = [{"key": k, "name": n, "on": k in self.routed} for k, n in names.items()]
         out.update(endpoint_host=self.vpn_host if self.has_config else None, endpoint_ip=self.vpn_ip if self.has_config else None,
                    endpoint_port="51820" if self.has_config else None, previous=self.previous, has_config=self.has_config)
@@ -712,7 +715,7 @@ class DemoBackend:
             emit(t)
             time.sleep(d)
         say(f"==> {action.running} (demo mode, nothing really runs)")
-        if action.id == "stack.backup" or (action.id == "stack.update" and action.stdin.startswith("5\n1\n")):
+        if action.id == "stack.backup" or "--backup" in action.args:
             name = time.strftime("aiostreams-backup-%Y%m%d-%H%M%S.tar.gz")
             self._made.insert(0, {"name": name, "size": 4_830_112, "mtime": int(time.time()), "dirs": ["/root", "/home/ubuntu"]})
         if action.id == "stack.update":

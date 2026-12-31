@@ -157,8 +157,8 @@ def wait_job(client, jid, secs=20):
 
 
 @pytest.mark.parametrize("params,note", [
-    ({"backup": True, "channel": "nightly"}, "Before switching stable → nightly (was v2.35.9)"),
-    ({"backup": True}, "Before updating from v2.35.9"),
+    ({"backup": True, "channel": "nightly"}, "Before switching AIOStreams from stable to nightly (was v2.35.9)"),
+    ({"backup": True}, "Before updating AIOStreams from v2.35.9"),
 ])
 def test_update_notes_the_backup_it_makes(client, params, note):
     login(client)
@@ -167,6 +167,31 @@ def test_update_notes_the_backup_it_makes(client, params, note):
     assert wait_job(client, jid)["code"] == 0
     new = [b for b in client.get("/api/backups").json() if b["name"] not in before]
     assert len(new) == 1 and new[0]["note"] == note
+
+
+@pytest.mark.parametrize("action,note", [
+    ("aiometadata.update", "Before updating AIOMetadata from v3.6.1"),
+    ("aiomanager.update", "Before updating AIOManager from v2.0.0"),
+    ("mediaflow.update", "Before updating MediaFlow from v1.1.1"),
+    ("vpn.update", "Before updating gluetun from v3.41.2"),
+])
+def test_an_add_ons_update_notes_its_backup_too(client, monkeypatch, action, note):
+    from app import main
+    login(client)
+    names = lambda: {b["name"]: b["note"] for b in client.get("/api/backups").json()}
+    before = names()
+    jid = client.post(f"/api/actions/{action}", json={"params": {"backup": False}}).json()["id"]
+    assert wait_job(client, jid)["code"] == 0
+    assert names() == before
+    monkeypatch.setattr(main.backend, "mf_version", "1.1.1")
+    jid = client.post(f"/api/actions/{action}", json={"params": {"backup": True}}).json()["id"]
+    assert wait_job(client, jid)["code"] == 0
+    assert [n for b, n in names().items() if b not in before] == [note]
+
+
+def test_updating_note_without_a_version():
+    from app.main import updating_note
+    assert updating_note("MediaFlow", None) == "Before updating MediaFlow"
 
 
 def test_update_without_backup_notes_nothing_and_nightly_needs_one(client):
@@ -182,10 +207,10 @@ def test_update_without_backup_notes_nothing_and_nightly_needs_one(client):
 def test_update_note_wording():
     from app.main import update_note
     nightly = {"channel": "nightly", "version": "2.35.9", "build_tag": "2026.10.11.1908-nightly"}
-    assert update_note(nightly, {"channel": "latest"}) == "Before switching nightly → stable (was nightly 2026.10.11.1908)"
-    assert update_note(nightly, {}) == "Before updating from nightly 2026.10.11.1908"
-    assert update_note({"channel": "latest", "version": "2.35.9"}, {"channel": "latest"}) == "Before updating from v2.35.9"
-    assert update_note({"channel": "latest"}, {}) == "Before updating"
+    assert update_note(nightly, {"channel": "latest"}) == "Before switching AIOStreams from nightly to stable (was nightly 2026.10.11.1908)"
+    assert update_note(nightly, {}) == "Before updating AIOStreams from nightly 2026.10.11.1908"
+    assert update_note({"channel": "latest", "version": "2.35.9"}, {"channel": "latest"}) == "Before updating AIOStreams from v2.35.9"
+    assert update_note({"channel": "latest"}, {}) == "Before updating AIOStreams"
 
 
 def test_password_hash_roundtrip():
@@ -1858,12 +1883,12 @@ def test_gluetun_version_from_the_container_or_its_image():
         client = SimpleNamespace(containers=SimpleNamespace(get=get_c), images=SimpleNamespace(get=get_i))
         return SimpleNamespace(client=client)
     key = "org.opencontainers.image.version"
-    assert stack.Backend._gluetun_version(backend({key: "v3.41.3"}, None)) == "3.41.3"
+    assert stack.Backend.gluetun_version(backend({key: "v3.41.3"}, None)) == "3.41.3"
     # VPN off: no container, so the image Turn VPN on would use
-    assert stack.Backend._gluetun_version(backend(None, {key: "v3.40.0"})) == "3.40.0"
+    assert stack.Backend.gluetun_version(backend(None, {key: "v3.40.0"})) == "3.40.0"
     # nothing to go by, or something that isn't a version
-    assert stack.Backend._gluetun_version(backend(None, None)) is None
-    assert stack.Backend._gluetun_version(backend({key: "latest"}, None)) is None
+    assert stack.Backend.gluetun_version(backend(None, None)) is None
+    assert stack.Backend.gluetun_version(backend({key: "latest"}, None)) is None
 
 
 def test_list_updates_reads_apt_list():
